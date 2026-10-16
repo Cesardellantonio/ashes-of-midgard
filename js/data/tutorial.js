@@ -246,7 +246,7 @@ window.TUTORIAL = (() => {
       if (!s.got.recruit && party() > 1) mark('recruit');
       if (!s.got.tactics && typeof UI !== 'undefined' && UI.open && UI.open.tactics) tutEvent('tactics', {});
       if (!s.got.chat && typeof document !== 'undefined' && document.activeElement && document.activeElement.id === 'sqin') tutEvent('chatOpened', {});
-      if (s.got.swap && !s.got.chat && !chatAvail()) mark('chat');   // no squad chat in this build: nothing to teach
+      if (s.got.swap && !s.got.chat && !chatAvail() && !T.chatForce) mark('chat');   // no squad chat in this build: nothing to teach (T.chatForce: tests keep the beat)
     }
     if (s.step === 6 && !s.got.hearth && map.id === T.HEARTH) mark('hearth');
     if (s.step === 7) { if (!s.got.den && map.id === T.DEN) mark('den'); denTick(); }
@@ -379,7 +379,33 @@ window.TUTORIAL = (() => {
     D.urgent = () => (at(5) && party() < 2) || (urgent0 ? urgent0() : false);
   }
 
+  // The squad-chat beat (step 5) waits for focus on the chat box (#sqin), which needs the chat relay; headless runs
+  // have none, so the beat skips itself there. chatHook() reports "the chat opened" the way the focus does, and
+  // T.chatForce = true keeps the beat waiting without a relay: together they make the beat testable
+  // (shots/tutorial/tests.js). Returns true when the beat was marked.
+  function chatHook() { const s = state(); if (!s || s.done || s.step !== 5 || s.got.chat) return false; onEvent('chatOpened', {}); return !!s.got.chat; }
+  // Loading-screen tips (js/ui.js ldsTip): short, true, and free of key names (keys can be rebound).
+  const loadTips = [
+    'Rest at a Waystone to heal, set your return point and save your game.',
+    'A red circle on the ground means something is about to land there. Step out of it.',
+    'Block just before a blow lands to parry it.',
+    'Dodge rolls are invulnerable for a moment: roll through a swing, not away from it.',
+    'When you die, your zeny stays where you fell. Walk back and touch the stain to take it back.',
+    'Kindled Waystones are linked. Any one of them can send you to the others.',
+    'Past +4, a failed refine destroys the item. A whetstone raises the odds.',
+    'Cards from rare drops slot into gear with free slots. Some are worth more than the gear.',
+    'Mud slows you down; boardwalks and ice do not.',
+    'Purple hexes stay on the ground after a boss casts them. Do not stand in them.',
+    'Companions drink from the shared bag when they are low, unless Tactics says otherwise.',
+    'The World Map shows every realm, its level range and the Waystones you have kindled.',
+    'Hold Alt to see the names of every item on the ground.',
+    'Options (Alt+O) has Reduce effects, text speed, the keys and the sound.',
+    'Signposts are mostly honest. The Chronicle remembers everything you have read.',
+    'Monsters come back when you rest. The Shardbearers do not.',
+  ];
   // TUTORIAL.tick(dt): js/core.js update calls it while a game runs; it does its work 4 times a second.
-  Object.assign(T, { state, on, at, got, mark, skip, beat, tick: dt => { hook(); tick(dt); }, onEvent, hook, picksFor, freeRecruit, ok });
+  Object.assign(T, { state, on, at, got, mark, skip, beat, tick: dt => { hook(); tick(dt); }, onEvent, hook, picksFor, freeRecruit, ok, chatHook, loadTips, chatForce: false });
   return T;
 })();
+// Test hook for the squad-chat beat (see TUTORIAL.chatHook).
+function tutChatHook() { return typeof TUTORIAL !== 'undefined' && TUTORIAL ? TUTORIAL.chatHook() : false; }

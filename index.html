@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="A single-player Ragnarok Online-style browser ARPG set in a burned Norse world.">
+<meta name="theme-color" content="#0c0e14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <style>[hidden]{display:none!important}body{margin:0}</style>
 <title>Ashes of Midgard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1028,6 +1032,117 @@ button.fc.cp:hover{background:#eaf0ff}
   #hud.act .ab-r.it{width:calc(var(--abs) * .8);height:calc(var(--abs) * .8);border-radius:8px}#hud.act .ab-r.it img{width:72%;height:72%}
   #hud.act .ab-items{gap:4px}
 }
+/* ---------- Polish round (P5): title, loading, save slots, Options, text speed, touch controls ---------- */
+#game.ttl #wins{z-index:80}
+#title{overflow:auto;background:radial-gradient(ellipse 46% 26% at 50% 20%,rgba(8,6,10,.5),transparent 72%),radial-gradient(ellipse at 50% 42%,rgba(10,14,24,.1),rgba(6,8,14,.74) 82%),linear-gradient(0deg,rgba(70,24,6,.38),transparent 45%)}
+#title .t-wrap{position:relative;z-index:1;max-width:440px}
+.t-logo h1{color:#fff1cf;text-shadow:0 2px 0 #5a2a0a,0 0 16px rgba(255,150,50,.6),0 0 44px rgba(255,90,20,.35),0 4px 10px #000;animation:tglow 4.5s ease-in-out infinite}
+.t-logo::after{content:'';display:block;width:62%;height:2px;margin:2px auto 12px;background:linear-gradient(90deg,transparent,#c0501a,#ffd27a,#c0501a,transparent);box-shadow:0 0 12px rgba(255,130,40,.8);opacity:.9}
+.t-logo .t-sub{margin-bottom:8px}
+@keyframes tglow{0%,100%{text-shadow:0 2px 0 #5a2a0a,0 0 16px rgba(255,150,50,.55),0 0 44px rgba(255,90,20,.3),0 4px 10px #000}50%{text-shadow:0 2px 0 #5a2a0a,0 0 22px rgba(255,170,70,.8),0 0 60px rgba(255,100,30,.5),0 4px 10px #000}}
+.t-embers{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.t-embers i{position:absolute;left:var(--x);bottom:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#ffc060;box-shadow:0 0 6px 2px rgba(255,130,40,.75);opacity:0;animation:tember var(--d) linear infinite;animation-delay:var(--o)}
+@keyframes tember{0%{transform:translate(0,0);opacity:0}12%{opacity:.95}70%{opacity:.5}100%{transform:translate(var(--w),-92vh);opacity:0}}
+.t-ver{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:1;font:700 10.5px var(--ui);letter-spacing:.06em;color:rgba(232,238,250,.62);text-shadow:0 1px 2px #000}
+#title .t-card{box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.t-mcard .rbd,.t-scard .rbd{display:grid;gap:7px;padding:12px}
+#title .t-b{width:100%}
+#title .t-b small{font-weight:400;opacity:.7;margin-left:4px;font-size:11px}
+#title .t-b.prim{background:linear-gradient(#ffe4a2,#e8a042);border-color:#9a5a14;color:#3a1c04;text-shadow:0 1px 0 rgba(255,244,210,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(120,60,10,.25)}
+#title .t-b.prim:hover{background:linear-gradient(#fff0c4,#f0b052)}
+#title .t-b.t-back{width:auto;justify-self:center;font-size:11.5px;padding:3px 18px}
+#title button:focus,#title input:focus{outline:2px solid #ff9a2a;outline-offset:2px}
+.t-hero{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:0 2px 9px;margin-bottom:2px;border-bottom:1px solid #c0cadf;text-align:left}
+.t-por{position:relative;display:block;width:64px;height:64px;flex:none;border-radius:6px;overflow:hidden;border:1px solid #8a7450;background:radial-gradient(circle at 50% 30%,#4a3a26,#1a140c);box-shadow:inset 0 0 0 1px rgba(255,220,160,.22)}
+.t-si{display:grid;gap:1px;min-width:0;text-align:left}
+.t-si b{font:400 18px/1.15 var(--disp);color:#3a2a10;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-si span{font-size:12px;font-weight:800;color:#34426a}
+.t-si small{font-size:11px;color:var(--dim)}
+.t-sn{font:800 10px var(--ui);font-style:normal;color:#8a94aa;align-self:start;white-space:nowrap}
+.t-slot{display:flex;gap:6px;align-items:stretch}
+.t-sl{flex:1;min-width:0;display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border:1px solid #b8c4dc;border-radius:5px;background:linear-gradient(#fff,#e8edf6);cursor:pointer;font:inherit;color:inherit;text-align:left}
+.t-sl:hover:not([disabled]){border-color:#e0a040;background:linear-gradient(#fffaf0,#f6ead2)}
+.t-sl .t-por,.ttl-ask .t-por{width:52px;height:52px}
+.t-sl.empty{background:rgba(255,255,255,.55);border-style:dashed}
+.t-sl.empty .t-si b{font:800 12.5px var(--ui);color:#5a6480}
+.t-sl[disabled]{cursor:default;opacity:.62}
+.t-plus{display:grid!important;place-items:center;font:400 28px var(--disp);color:#a07a40;background:rgba(160,120,60,.08)!important;border-style:dashed!important}
+.t-del{width:36px;flex:none;border:1px solid #c8a0a0;border-radius:5px;background:linear-gradient(#fff,#f1e4e4);color:#8a2a1c;cursor:pointer;display:grid;place-items:center;padding:0}
+.t-del svg{width:17px;height:17px}
+.t-del:hover{background:linear-gradient(#fff4f0,#f4d4cc)}
+.ttl-ask{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid #d08a6a;border-radius:5px;background:linear-gradient(#fff6ee,#f8e2d4);text-align:left}
+.t-ask p{margin:0 0 7px;font-size:12px;line-height:1.4;color:#5a2a14}
+.t-askb{display:flex;gap:6px}
+.t-fcard .rbd{gap:8px}
+.t-fh{display:grid;grid-template-columns:1fr 104px;gap:14px;align-items:start}
+.t-ff{display:grid;gap:7px}
+.t-fh>.t-por{width:104px;height:128px;margin-top:16px}
+#title .t-opt.on{border-color:#3a6ae0;box-shadow:0 0 0 1px #3a6ae0;background:linear-gradient(#e8f0ff,#c4d4f4);color:#1a3a8a;text-shadow:none}
+@media (max-width:480px){.t-hero{grid-template-columns:56px 1fr}.t-hero .t-por{width:56px;height:56px}.t-hero .t-sn{display:none}.t-fh{grid-template-columns:1fr 78px;gap:10px}.t-fh>.t-por{width:78px;height:98px}.t-sl{grid-template-columns:46px 1fr auto;gap:8px}.t-sl .t-por,.ttl-ask .t-por{width:46px;height:46px}}
+@media (max-height:720px){#title .t-logo h1{font-size:clamp(34px,6.2vw,56px)}.t-logo .t-rune{font-size:11px}#title .btn.big{padding:5px 12px}}
+body.rfx .t-embers{display:none}
+body.rfx .t-logo h1{animation:none}
+/* loading screen (shown from the first paint; js/ui.js ldsBoot / ldsEnter) */
+#loading{position:absolute;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 64%,#2c1408 0%,#0d0a0c 56%,#060608 100%);color:#e8e2d4;opacity:1;transition:opacity .42s ease}
+#loading[hidden]{display:none}
+#loading.out{opacity:0;pointer-events:none}
+.ld-in{width:min(440px,100%);text-align:center}
+.ld-logo{font:400 clamp(30px,5.4vw,46px)/1 var(--disp);letter-spacing:.06em;color:#fff1cf;text-shadow:0 2px 0 #5a2a0a,0 0 22px rgba(255,140,40,.55)}
+.ld-bar{height:4px;margin:24px auto 9px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,180,90,.14)}
+.ld-bar i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#a8401a,#ff9a3a,#ffe0a0);box-shadow:0 0 10px #ff8a2a;transition:transform .25s ease-out}
+.ld-st{display:flex;justify-content:space-between;font:800 10.5px var(--ui);letter-spacing:.18em;text-transform:uppercase;color:#c8a070}
+.ld-st b{color:#ffd690;letter-spacing:.05em}
+.ld-tip{margin:28px auto 0;max-width:40ch;min-height:3em;font:italic 400 15px/1.5 Georgia,'Times New Roman',serif;color:#d8cdb8}
+.ld-tip b{font:800 10px var(--ui);letter-spacing:.2em;text-transform:uppercase;color:#ffb060;margin-right:7px;vertical-align:1px}
+/* Options window */
+.opt-tabs{position:sticky;top:-9px;z-index:2;margin:-9px -10px 8px;padding:8px 10px 7px;background:var(--win);border-bottom:1px solid #c0cadf;flex-wrap:nowrap}
+.opt-tabs .btn{flex:1 1 0;min-width:0;padding:4px 2px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){.opt-tabs{flex-wrap:wrap}.opt-tabs .btn{flex:1 1 30%}}
+.opt-tabs .btn.foc,.opt-pick .btn.foc,.opt-links .btn.foc{outline:2px solid #e0a040;outline-offset:1px}
+.opt-pick{margin-bottom:4px}
+.opt-note{font-size:11px;line-height:1.45;margin:6px 0 0}
+.opt-info{font-size:11px;margin:4px 0 2px}
+.opt-links{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.opt-links a.btn{text-decoration:none}
+.kb-row.opt-row[disabled]{opacity:.55;cursor:default}
+.opt-rl .cam-rng{width:min(200px,42vw)}
+.opt-about .opt-logo{font:400 26px/1.1 var(--disp);color:#4a3210;letter-spacing:.04em;margin:2px 0 4px}
+.opt-about p{margin:0 0 8px}
+.opt-about .drow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted #c8d0e0;font-size:12px}
+/* dialogue text speed */
+#dtext.tw .tw-w{opacity:0;animation:twin .2s ease-out forwards}
+#dtext.twdone .tw-w{animation:none;opacity:1}
+@keyframes twin{to{opacity:1}}
+/* touch controls (js/ui.js touch*) */
+#hud>#touch{position:absolute;inset:0;pointer-events:none;--tdock:84px}
+#hud.touch #abar,#hud.touch #hotbar{display:none!important}
+#hud.touch #chatbox{bottom:calc(var(--tdock) + 254px);width:min(320px,64vw);opacity:.85}
+#hud.touch #dock{width:min(400px,calc(100% - 20px))}
+#hud.touch #tip{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 258px)}
+#tstick{position:absolute;left:0;bottom:var(--tdock);width:calc(100% - 250px);max-width:46%;height:250px;pointer-events:auto;touch-action:none}
+.ts-base{position:absolute;left:66px;top:calc(100% - 74px);width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.1),rgba(255,255,255,.03) 70%);border:2px solid rgba(255,255,255,.28);box-shadow:0 0 0 1px rgba(0,0,0,.25),inset 0 0 18px rgba(0,0,0,.25);opacity:.6;transition:opacity .15s}
+#tstick.on .ts-base{opacity:1}
+.ts-nub{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#c3cce2);box-shadow:0 2px 6px rgba(0,0,0,.45)}
+#tbtns{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));bottom:var(--tdock);width:240px;height:250px;pointer-events:none}
+#tbtns .tb{position:absolute;pointer-events:auto;touch-action:none;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.34);background:radial-gradient(circle at 40% 30%,rgba(72,84,116,.86),rgba(16,20,32,.86));color:#eef2fb;font:800 10.5px var(--ui);display:grid;place-items:center;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.42);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#tbtns .tb.dn{transform:scale(.92);border-color:#ffd070;box-shadow:0 0 0 2px rgba(255,208,112,.5),0 2px 6px rgba(0,0,0,.4)}
+#tbtns .tb-at{width:72px;height:72px;right:6px;bottom:10px;font-size:28px;border-color:rgba(255,214,140,.6);background:radial-gradient(circle at 40% 30%,rgba(196,96,40,.92),rgba(70,22,8,.92))}
+#tbtns .tb-md{width:52px;height:52px}
+#tbtns .tb-jp{right:80px;bottom:20px}
+#tbtns .tb-dg{right:16px;bottom:84px}
+#tbtns .tb-sm{width:44px;height:44px}
+#tbtns .tb-in{right:65px;bottom:69px}
+#tbtns .s1{right:137px;bottom:23px}#tbtns .s2{right:121px;bottom:82px}#tbtns .s3{right:78px;bottom:125px}#tbtns .s4{right:19px;bottom:141px}
+#tbtns .tb-sk .skt{--s:40px}
+#tbtns .tb-it{width:40px;height:40px;border-radius:11px}
+#tbtns .i1{right:188px;bottom:20px}#tbtns .i2{right:178px;bottom:76px}
+#tbtns .tb-it img{width:72%;height:72%;object-fit:contain}
+#tbtns .tb-cam{width:40px;height:40px;font-size:19px;background:radial-gradient(circle at 40% 30%,rgba(40,120,136,.86),rgba(10,34,44,.86))}
+#tbtns .c1{right:130px;bottom:176px}#tbtns .c2{right:80px;bottom:186px}
+#tbtns .tb-n{position:absolute;right:4px;bottom:1px;font:800 10px var(--ui);font-style:normal;text-shadow:0 1px 2px #000}
+#tbtns .tb-cd{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);font:800 15px var(--ui);font-style:normal;border-radius:50%}
+#tbtns .tb-k{font-style:normal;opacity:.55}
+#tbtns .tb.none{opacity:.5}
 @media (prefers-reduced-motion:reduce){#tutgoal .tg-b.pulse,.tp,#tuttip.go,.tut-arrow .ta-r svg,.tm-card{animation-duration:.01s!important}}
 </style>
 </head>
@@ -1063,7 +1178,7 @@ button.fc.cp:hover{background:#eaf0ff}
             <button class="btn" data-win="journal">Quest<kbd>J</kbd></button>
             <button class="btn" data-win="pet">Pet<kbd>P</kbd></button>
             <button class="btn" data-win="worldmap">Map<kbd>W</kbd></button>
-            <button class="btn" data-win="keys" title="Controls: rebind keys (Alt+K)">Keys<kbd></kbd></button>
+            <button class="btn" data-win="options" title="Options: graphics, sound, camera, keys (Alt+O)">Options<kbd></kbd></button>
             <button class="btn" data-win="help">Help<kbd>H</kbd></button>
           </div>
         </div>
@@ -1088,6 +1203,16 @@ button.fc.cp:hover{background:#eaf0ff}
     <div id="tutp" aria-live="polite"></div>
     <div id="tuttip" role="status" hidden></div>
     <div id="dock"><div id="dockvit"></div><div id="hotbar" class="rwin"></div><div id="abar"></div></div>
+    <div id="touch" hidden>
+      <div id="tstick" aria-label="Move: drag"><div class="ts-base"><i class="ts-nub"></i></div></div>
+      <div id="tbtns">
+        <button class="tb tb-cam c1" data-tch="cam:1" aria-label="Turn the camera left">⟲</button><button class="tb tb-cam c2" data-tch="cam:-1" aria-label="Turn the camera right">⟳</button>
+        <button class="tb tb-it i1" data-tch="item:0"></button><button class="tb tb-it i2" data-tch="item:1"></button>
+        <button class="tb tb-sk s1" data-tch="skill:0"></button><button class="tb tb-sk s2" data-tch="skill:1"></button><button class="tb tb-sk s3" data-tch="skill:2"></button><button class="tb tb-sk s4" data-tch="skill:3"></button>
+        <button class="tb tb-md tb-jp" data-tch="jump">Jump</button><button class="tb tb-sm tb-in" data-tch="interact">Talk</button><button class="tb tb-md tb-dg" data-tch="dodge">Dodge</button>
+        <button class="tb tb-at" data-tch="light" aria-label="Attack (hold: heavy)">⚔</button>
+      </div>
+    </div>
   </div>
   <div id="wins"><div id="slotmenu" role="menu" hidden></div></div>
   <div id="banner"></div>
@@ -1098,6 +1223,7 @@ button.fc.cp:hover{background:#eaf0ff}
   <div id="death" class="rwin" hidden><div class="rtb"><span>Notice</span></div><div class="rbd"><p><b>You have died.</b></p><p class="muted" id="deathz"></p><button class="btn big" id="bRespawn">Return to Save Point</button></div></div>
   <div id="title"></div>
   <div id="story" hidden></div>
+  <div id="loading" role="progressbar" aria-label="Loading"><div class="ld-in"><div class="ld-logo">Ashes of Midgard</div><div class="ld-bar"><i id="ldbar"></i></div><div class="ld-st"><span id="ldtxt">Loading</span><b id="ldpct"></b></div><p class="ld-tip" id="ldtip"></p></div></div>
   <div id="ending" hidden></div>
   <div id="reborn" hidden></div>
   <div id="tooltip" hidden></div>
@@ -1109,31 +1235,42 @@ button.fc.cp:hover{background:#eaf0ff}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/data/classes.js"></script>
-<script src="js/data/skills.js"></script>
-<script src="js/data/mobs.js"></script>
-<script src="js/data/items.js"></script>
-<script src="js/data/maps.js"></script>
-<script src="js/data/npcs.js"></script>
-<script src="js/data/recipes.js"></script>
-<script src="js/data/quests.js"></script>
-<script src="js/data/squad.js"></script>
-<script src="js/data/interiors.js"></script>
-<script src="js/data/tutorial.js"></script>
-<script src="js/core.js"></script>
-<script src="js/squad.js"></script>
-<script src="js/quests.js"></script>
-<script src="js/gfx-world.js"></script>
-<script src="js/gfx-post.js"></script>
-<script src="js/gfx-sprites.js"></script>
-<script src="js/gfx-render.js"></script>
-<script src="js/gfx-sheets.js"></script>
-<script src="js/controls.js"></script>
-<script src="js/action.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/auth-config.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/squad-config.js"></script>
-<script src="js/squad-chat.js"></script>
+<script src="js/version.js?v=43f4500016"></script>
+<script src="js/data/classes.js?v=43f4500016"></script>
+<script src="js/data/skills.js?v=43f4500016"></script>
+<script src="js/data/mobs.js?v=43f4500016"></script>
+<script src="js/data/items.js?v=43f4500016"></script>
+<script src="js/data/maps.js?v=43f4500016"></script>
+<script src="js/data/npcs.js?v=43f4500016"></script>
+<script src="js/data/recipes.js?v=43f4500016"></script>
+<script src="js/data/quests.js?v=43f4500016"></script>
+<script src="js/data/squad.js?v=43f4500016"></script>
+<script src="js/data/interiors.js?v=43f4500016"></script>
+<script src="js/data/tutorial.js?v=43f4500016"></script>
+<script src="js/core.js?v=43f4500016"></script>
+<script src="js/squad.js?v=43f4500016"></script>
+<script src="js/quests.js?v=43f4500016"></script>
+<script src="js/gfx-world.js?v=43f4500016"></script>
+<script src="js/gfx-post.js?v=43f4500016"></script>
+<script src="js/gfx-sprites.js?v=43f4500016"></script>
+<script src="js/gfx-render.js?v=43f4500016"></script>
+<script src="js/gfx-sheets.js?v=43f4500016"></script>
+<script src="js/controls.js?v=43f4500016"></script>
+<script src="js/action.js?v=43f4500016"></script>
+<script src="js/ui.js?v=43f4500016"></script>
+<script src="js/audio-config.js?v=43f4500016"></script>
+<script src="js/audio.js?v=43f4500016"></script>
+<script src="js/auth-config.js?v=43f4500016"></script>
+<script src="js/auth.js?v=43f4500016"></script>
+<script src="js/squad-config.js?v=43f4500016"></script>
+<script src="js/squad-chat.js?v=43f4500016"></script>
+<script>/* PWA: offline cache (sw.js), registered on https or localhost for the published build only */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) && window.AOM_VERSION) addEventListener("load", function () {
+  var had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {});
+  // a new build took over: reload once, but never in the middle of a game
+  navigator.serviceWorker.addEventListener("controllerchange", function () { if (had && !(typeof started !== "undefined" && started)) location.reload(); });
+});
+</script>
 </body>
 </html>

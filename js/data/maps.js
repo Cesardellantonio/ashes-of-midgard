@@ -133,7 +133,7 @@ const MAPDEFS = {
     } },
   ashen_fields: { name: 'Ashen Fields', sub: 'Base Lv 1 – 12', lv: [1, 12], world: [228, 250], w: 64, h: 64, seed: 23, gen: 'field', trees: 0.045, rocks: 0.035, ruins: 0.004, ground: ['#4a4436', '#4f4838', '#443f32', '#554c3a'], void: '#0d0c09', dark: 0.48, part: 'ash', treeKind: 'dead',
     look: { floor: 'grass', g1: [90, 142, 52], g2: [140, 184, 74], path: [170, 140, 96], ash: [134, 130, 122], ashAmt: 0.35, grain: 24, flowers: 0.3, trees: ['green', 'autumn', 'dead'], rock: 0x9c968c, tint: [1, 1, 1], fog: 0xd2dccf, fogN: 55, fogF: 125, hemi: [0xf4fbff, 0x5a6a40, 0.64], sun: [0xfff6e0, 0.5], torch: 0 },
-    spawns: [['blight_poring', 16], ['ash_grub', 10], ['hollow_hare', 10], ['cinder_drop', 8], ['scarecrow_husk', 7]], boss: 'blight_mother',
+    spawns: [['blight_poring', 13], ['ash_grub', 8], ['hollow_hare', 8], ['cinder_drop', 6], ['scarecrow_husk', 6]], boss: 'blight_mother',
     layout(m, K) {
       const { carve, clearC } = K;
       m.entry = { x: 3, y: 32 }; m.way = { x: 7.5, y: 29.5 }; m.bossPos = { x: 50.5, y: 11.5 };
@@ -145,7 +145,7 @@ const MAPDEFS = {
     } },
   withered_wood: { name: 'Withered Wood', sub: 'Base Lv 10 – 22', lv: [10, 22], world: [376, 250], w: 64, h: 64, seed: 37, gen: 'field', trees: 0.16, rocks: 0.02, ground: ['#2f3528', '#343a2b', '#2a3024', '#383d2c'], void: '#080a07', dark: 0.66, part: 'leaf', treeKind: 'wood',
     look: { floor: 'grass', g1: [50, 88, 36], g2: [86, 126, 50], path: [120, 94, 62], ash: [90, 90, 80], ashAmt: 0.12, grain: 22, flowers: 0.06, trees: ['forest', 'forest', 'forest2'], rock: 0x7e7a70, tint: [0.9, 0.95, 0.9], fog: 0x5e7654, fogN: 45, fogF: 110, hemi: [0xd4e8cc, 0x2a3a20, 0.58], sun: [0xfff4d0, 0.42], torch: 0 },
-    spawns: [['thorn_willow', 10], ['mourning_spore', 10], ['ash_wolf', 10], ['rotwood_kobold', 8], ['kobold_archer', 6]], boss: 'hati',
+    spawns: [['thorn_willow', 7], ['mourning_spore', 7], ['ash_wolf', 7], ['rotwood_kobold', 6], ['kobold_archer', 4]], boss: 'hati',
     layout(m, K) {
       const { carve, clearC } = K;
       m.entry = { x: 3, y: 32 }; m.way = { x: 7.5, y: 34.5 }; m.bossPos = { x: 48.5, y: 48.5 };
@@ -157,7 +157,7 @@ const MAPDEFS = {
     } },
   gloamheim: { name: 'Gloamheim Keep', sub: 'Base Lv 20 – 34', lv: [20, 34], world: [376, 120], w: 60, h: 60, seed: 51, gen: 'dungeon', ground: ['#34323a', '#393640', '#2f2d34', '#3c3842'], wall: ['#57525e', '#403b47', '#2e2a34'], void: '#060507', dark: 0.84, part: 'dust',
     look: { floor: 'flag', g1: [80, 78, 94], g2: [114, 110, 128], grain: 18, rock: 0x6a6674, tint: [0.84, 0.84, 0.97], fog: 0x15151e, fogN: 35, fogF: 85, hemi: [0x98a0c8, 0x181820, 0.5], sun: [0xb8c0ff, 0.22], torch: 1.6 },
-    spawns: [['skeleton_soldier', 14], ['grave_archer', 9], ['wraith', 9], ['rust_knight', 7]], boss: 'sir_gaunt',
+    spawns: [['skeleton_soldier', 8], ['grave_archer', 5], ['wraith', 5], ['rust_knight', 4]], boss: 'sir_gaunt',
     layout(m, K) {
       const { set, clearR, rng, w } = K;
       const rooms = [], ri = (a, b) => a + Math.floor(rng() * (b - a + 1)), pk = a => a[(rng() * a.length) | 0];   // seeded (M4.2)
@@ -232,7 +232,7 @@ Object.assign(MAPDEFS, {
       ice: propList([['rimeshore_ice_rock_c', 3, 'rock_field_c'], ['rimeshore_ice_rock_a', 1, 'rock_field_a']]),
       grave: propList([['rimeshore_barrow_stone', 1, 'dng_grave_a']]),
     },
-    spawns: [['rime_poring', 12], ['snow_wolf', 10], ['draugr_fisher', 9], ['ice_wraith', 8], ['shell_knight', 7]], boss: 'drowned_jarl',
+    spawns: [['rime_poring', 7], ['snow_wolf', 6], ['draugr_fisher', 5], ['ice_wraith', 5], ['shell_knight', 4]], boss: 'drowned_jarl',
     layout(m, K) {
       const { clearC, carve, rng, w, h } = K, L = LK(m, K);
       m.entry = { x: 3, y: 32 }; m.way = { x: 8.5, y: 34.5 }; m.bossPos = { x: 51.5, y: 11.5 };
@@ -297,7 +297,7 @@ Object.assign(MAPDEFS, {
       rock: propList([['mirewell_mossy_stone', 1, 'rock_field_a']]),
       ruin: propList([['mirewell_sunken_ruin', 1, 'ruin_wall_b']]),
     },
-    spawns: [['bog_toad', 11], ['mire_leech', 10], ['wisp', 9], ['marsh_hag', 8], ['mire_troll', 7]], boss: 'bog_crone',
+    spawns: [['bog_toad', 7], ['mire_leech', 6], ['wisp', 5], ['marsh_hag', 5], ['mire_troll', 4]], boss: 'bog_crone',
     layout(m, K) {
       const { carve, rng, w, h } = K, L = LK(m, K);
       m.entry = { x: 32, y: 3 }; m.way = { x: 36.5, y: 7.5 }; m.bossPos = { x: 32.5, y: 53.5 };
@@ -359,7 +359,7 @@ Object.assign(MAPDEFS, {
       grave: propList([['nidavellir_tomb', 1, 'dng_grave_a']]),
       rock: propList([['nidavellir_ore_pile', 1, 'dng_rubble_b']]),
     },
-    spawns: [['cave_bat', 12], ['crystal_spider', 9], ['magma_slime', 9], ['stone_golem', 7], ['dwarf_revenant', 9]], boss: 'fafnir',
+    spawns: [['cave_bat', 7], ['crystal_spider', 5], ['magma_slime', 5], ['stone_golem', 4], ['dwarf_revenant', 5]], boss: 'fafnir',
     layout(m, K) {
       const { set, clearR, rng, w, h } = K, L = LK(m, K);
       const cave = (cx, cy, r) => L.disc(cx, cy, r, 0.35, (x, y) => { if (x > 1 && y > 1 && x < w - 2 && y < h - 2) L.put(x, y, T.FLOOR); });
@@ -434,7 +434,7 @@ Object.assign(MAPDEFS, {
       ruin: propList([['bifrost_wall', 2, 'ruin_wall_a'], ['bifrost_wall_corner', 1, 'ruin_wall_b']]),
       rock: propList([['bifrost_crystal', 1, 'rimeshore_ice_crystal']]),
     },
-    spawns: [['prism_poring', 12], ['sky_harpy', 10], ['rune_sentinel', 7], ['valkyrie_shade', 8], ['fenrir_whelp', 8]], boss: 'fenrir',
+    spawns: [['prism_poring', 7], ['sky_harpy', 6], ['rune_sentinel', 4], ['valkyrie_shade', 5], ['fenrir_whelp', 5]], boss: 'fenrir',
     layout(m, K) {
       const { rng, w, h } = K, L = LK(m, K);
       const isle = (cx, cy, r, jag) => L.disc(cx, cy, r, jag === undefined ? 0.3 : jag, (x, y) => { if (x > 0 && y > 0 && x < w - 1 && y < h - 1) L.put(x, y, T.FLOOR); });
@@ -615,7 +615,7 @@ MAPDEFS.helheim = { name: 'Helheim', sub: 'Base Lv 70 – 88 · The Grey Plains'
   intro: 'Helheim. The ash here is finer than in Midgard and falls upward, slowly, toward a sun that gives no light. Across the frozen river a hall of rotten timber waits, and something in front of it is chained.',
   render: HEL_RENDER(), props: helProps(),
   // spawn regions (js/core.js spawnMobRandom): the south plains are the gentler half, the north past Gjöll the worse
-  spawns: [['hel_hound', 7], ['soul_wisp', 8], ['hel_draugr', 9], ['corpse_bride', 7], ['nidhogg_spawn', 6], ['bone_colossus', 4]],
+  spawns: [['hel_hound', 4], ['soul_wisp', 5], ['hel_draugr', 5], ['corpse_bride', 4], ['nidhogg_spawn', 4], ['bone_colossus', 2]],
   spawnRgn: { hel_hound: [2, 37, 61, 61], soul_wisp: [2, 36, 61, 61], hel_draugr: [2, 2, 61, 61], corpse_bride: [2, 2, 61, 26], nidhogg_spawn: [2, 2, 61, 26], bone_colossus: [2, 14, 61, 26] },
   safeZone: { x: 32, y: 50, r: 10 },   // the camp: monsters never follow you in (updateMob), none spawn there
   layout(m, K) {
@@ -1085,7 +1085,7 @@ function caveLayout(m, K, o) {
 /* ---------- Ashen Fields 64 x 64 -> 96 x 96: the East Reach (Hallbera's farmstead, the old watchtower) and the
    Barrow Downs (the burial mound, Freyr's wayside shrine, Grimsfield battlefield, the Wolf Den) ---------- */
 growMap('ashen_fields', 96, 96, {
-  spawns: [['blight_poring', 8, [66, 4, 93, 60]], ['hollow_hare', 6, [66, 30, 93, 70]], ['scarecrow_husk', 6, [68, 6, 92, 30]], ['cinder_drop', 5, [66, 36, 93, 62]],
+  spawns: [['blight_poring', 6, [66, 4, 93, 60]], ['hollow_hare', 5, [66, 30, 93, 70]], ['scarecrow_husk', 5, [68, 6, 92, 30]], ['cinder_drop', 4, [66, 36, 93, 62]],
     ['ash_grub', 8, [4, 66, 58, 93]], ['cinder_drop', 5, [4, 66, 58, 93]], ['hollow_hare', 4, [4, 66, 40, 93]], ['scarecrow_husk', 5, [58, 72, 93, 93]], ['ash_wolf', 3, [74, 76, 92, 93]]],
   critters: [['crow', 6, [66, 6, 93, 34]], ['crow', 4, [6, 66, 60, 93]], ['deer', 3, [66, 36, 93, 70]], ['crow', 3, [58, 74, 90, 93]]],
   layout(m, K) {
@@ -1151,7 +1151,7 @@ caveDef('ashen_fields_cave_wolfden', { parent: 'ashen_fields', name: 'The Wolf D
 
 /* ---------- Withered Wood 64 x 64 -> 96 x 96: the Hunters' Lodge, the Skaði stone, Brook Hollow and the barrow ---------- */
 growMap('withered_wood', 96, 96, {
-  spawns: [['ash_wolf', 6, [66, 4, 93, 60]], ['rotwood_kobold', 5, [66, 4, 93, 40]], ['kobold_archer', 4, [66, 10, 93, 44]], ['thorn_willow', 4, [66, 40, 93, 70]],
+  spawns: [['ash_wolf', 4, [66, 4, 93, 60]], ['rotwood_kobold', 4, [66, 4, 93, 40]], ['kobold_archer', 3, [66, 10, 93, 44]], ['thorn_willow', 3, [66, 40, 93, 70]],
     ['mourning_spore', 6, [4, 66, 62, 93]], ['thorn_willow', 5, [4, 66, 62, 93]], ['ash_wolf', 4, [20, 66, 62, 93]], ['rotwood_kobold', 4, [62, 62, 93, 93]], ['mourning_spore', 4, [62, 62, 93, 93]]],
   critters: [['crow', 4, [66, 20, 93, 60]], ['hare', 4, [6, 66, 60, 93]], ['deer', 4, [60, 44, 93, 93]], ['crow', 3, [6, 66, 50, 93]]],
   layout(m, K) {
@@ -1207,7 +1207,7 @@ caveDef('withered_wood_cave_barrow', { parent: 'withered_wood', name: 'The Old B
 /* ---------- Rimeshore 64 x 64 -> 96 x 96: the Frozen Reach (sea ice, the frozen ship, the ice cave in the berg) and the
    south shore (Kolfinna's sealing camp, the whale-bone shrine, the headland watch) ---------- */
 growMap('rimeshore', 96, 96, {
-  spawns: [['snow_wolf', 6, [4, 66, 44, 93]], ['rime_poring', 6, [4, 66, 44, 93]], ['draugr_fisher', 4, [20, 66, 50, 93]],
+  spawns: [['snow_wolf', 4, [4, 66, 44, 93]], ['rime_poring', 4, [4, 66, 44, 93]], ['draugr_fisher', 2, [20, 66, 50, 93]],
     ['shell_knight', 5, [56, 30, 93, 84]], ['ice_wraith', 5, [56, 26, 93, 84]], ['rime_poring', 4, [56, 40, 93, 84]], ['draugr_fisher', 3, [56, 40, 93, 84]]],
   critters: [['gull', 6, [36, 60, 93, 93]], ['gull', 4, [54, 30, 93, 70]], ['crow', 3, [4, 66, 40, 93]]],
   layout(m, K) {
@@ -1273,7 +1273,7 @@ caveDef('rimeshore_cave_ice', { parent: 'rimeshore', name: 'The Ice Cave', sub: 
 /* ---------- Mirewell 64 x 64 -> 96 x 96: Stilt-Home (the stilt village), the peat-cutters, the Drowned Grove and the
    Flooded Grotto ---------- */
 growMap('mirewell', 96, 96, {
-  spawns: [['bog_toad', 6, [66, 4, 93, 60]], ['mire_leech', 5, [66, 4, 93, 60]], ['wisp', 4, [66, 20, 93, 60]], ['marsh_hag', 3, [66, 40, 93, 62]],
+  spawns: [['bog_toad', 4, [66, 4, 93, 60]], ['mire_leech', 3, [66, 4, 93, 60]], ['wisp', 2, [66, 20, 93, 60]], ['marsh_hag', 2, [66, 40, 93, 62]],
     ['mire_leech', 5, [4, 66, 93, 93]], ['mire_troll', 5, [30, 66, 93, 93]], ['marsh_hag', 4, [4, 66, 60, 93]], ['bog_toad', 4, [4, 66, 60, 93]], ['wisp', 3, [4, 70, 50, 93]]],
   critters: [['crow', 5, [66, 4, 93, 60]], ['raven', 3, [4, 66, 93, 93]], ['toad', 5, [4, 66, 93, 93]]],
   layout(m, K) {
@@ -1335,7 +1335,7 @@ caveDef('mirewell_cave_grotto', { parent: 'mirewell', name: 'The Flooded Grotto'
 /* ---------- Helheim 64 x 64 -> 96 x 96: Náströnd, the corpse-shore (north of Gjöll), the Unburied Field, the Road of the
    Dead with its broken waystation and the way down to the Grey Roots ---------- */
 growMap('helheim', 96, 96, {
-  spawns: [['corpse_bride', 4, [66, 3, 93, 26]], ['nidhogg_spawn', 3, [66, 3, 93, 26]], ['bone_colossus', 2, [66, 8, 93, 26]], ['hel_draugr', 3, [66, 3, 93, 26]],
+  spawns: [['corpse_bride', 2, [66, 3, 93, 26]], ['nidhogg_spawn', 2, [66, 3, 93, 26]], ['bone_colossus', 1, [66, 8, 93, 26]], ['hel_draugr', 2, [66, 3, 93, 26]],
     ['hel_hound', 5, [66, 36, 93, 62]], ['hel_draugr', 4, [66, 36, 93, 62]], ['soul_wisp', 4, [66, 36, 93, 62]],
     ['soul_wisp', 5, [4, 66, 93, 93]], ['hel_draugr', 5, [4, 66, 93, 93]], ['hel_hound', 4, [30, 66, 93, 93]], ['corpse_bride', 3, [4, 70, 60, 93]]],
   critters: [['raven', 4, [4, 66, 93, 93]], ['crow', 4, [66, 36, 93, 62]]],
@@ -1509,7 +1509,7 @@ growMap('skaldhaven', 64, 56, {
    random each session, so the new wings are joined to the fixed rooms: the entry hall (both wings) and the corridor
    east of the middle floor. ---------- */
 growMap('gloamheim', 84, 76, {
-  spawns: [['skeleton_soldier', 6, [60, 6, 81, 44]], ['rust_knight', 4, [60, 6, 81, 44]], ['grave_archer', 4, [60, 6, 81, 44]],
+  spawns: [['skeleton_soldier', 4, [60, 6, 81, 44]], ['rust_knight', 2, [60, 6, 81, 44]], ['grave_archer', 2, [60, 6, 81, 44]],
     ['wraith', 5, [4, 60, 81, 73]], ['grave_archer', 3, [4, 60, 81, 73]], ['rust_knight', 3, [30, 60, 81, 73]], ['skeleton_soldier', 3, [4, 60, 81, 73]]],
   critters: [['rat', 4, [60, 6, 81, 73]], ['bat', 3, [4, 60, 81, 73]]],
   layout(m, K) {
@@ -1544,7 +1544,7 @@ growMap('gloamheim', 84, 76, {
 /* ---------- Nidavellir 64 x 64 -> 96 x 84: the Deep Mines (a natural cavern east, with the adit down into the old
    workings) and the Hall of Ancestors (south). ---------- */
 growMap('nidavellir', 96, 84, {
-  spawns: [['crystal_spider', 6, [64, 4, 93, 62]], ['cave_bat', 6, [64, 4, 93, 62]], ['stone_golem', 3, [64, 20, 93, 62]],
+  spawns: [['crystal_spider', 4, [64, 4, 93, 62]], ['cave_bat', 4, [64, 4, 93, 62]], ['stone_golem', 2, [64, 20, 93, 62]],
     ['dwarf_revenant', 6, [4, 64, 93, 81]], ['magma_slime', 4, [4, 64, 93, 81]], ['stone_golem', 2, [30, 64, 93, 81]]],
   critters: [['bat', 6, [64, 4, 93, 62]], ['rat', 3, [4, 64, 60, 81]]],
   layout(m, K) {
@@ -1582,7 +1582,7 @@ caveDef('nidavellir_cave_adit', { parent: 'nidavellir', name: 'The Old Adit', su
 /* ---------- Bifrost 64 x 64 -> 96 x 88: new islands east (the Einherjar's Field, Frigg's Garden) and south (the Broken
    Span, the Valkyrie Watch), with crystal bridges from the old platforms. ---------- */
 growMap('bifrost', 96, 88, {
-  spawns: [['sky_harpy', 5, [66, 20, 93, 70]], ['valkyrie_shade', 4, [66, 20, 93, 70]], ['rune_sentinel', 3, [66, 20, 93, 70]],
+  spawns: [['sky_harpy', 3, [66, 20, 93, 70]], ['valkyrie_shade', 2, [66, 20, 93, 70]], ['rune_sentinel', 2, [66, 20, 93, 70]],
     ['prism_poring', 6, [4, 66, 93, 85]], ['fenrir_whelp', 4, [4, 66, 93, 85]], ['sky_harpy', 3, [4, 66, 93, 85]]],
   critters: [['gull', 5, [60, 20, 93, 85]]],
   layout(m, K) {

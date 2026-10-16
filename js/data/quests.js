@@ -992,6 +992,47 @@ bounty('bb_rot_scales', 'hel_board', 'Bounty: Rot-Wyrm Scales', { summary: 'Gaut
 // Every Helheim bounty also pays in the dead's own coin.
 for (const id of BOARDS.hel_board.pool) { const r = QUESTS[id].reward; r.items = (r.items || []).concat([['hel_obol', 4]]); }
 
+/* ---------- Polish cycle (P4): bounty boards for the cycle-9 regions and caves ----------
+   Same format as the boards above (two a day from each pool, priced by bounty() from the monsters' EXP). Each board
+   stands in its region; the cave bounties hang on the board nearest the cave mouth and name the cave's master
+   (an elite: it comes back 30-50 minutes of play after it falls, so once a day is always possible). */
+Object.assign(BOARDS, {
+  reach_board: { name: 'Bounty Board', title: 'The East Reach', map: 'ashen_fields', x: 67.5, y: 22.5, perDay: 2, pool: [] },
+  lodge_board: { name: 'Bounty Board', title: 'The Hunters’ Lodge', map: 'withered_wood', x: 75.5, y: 38.5, perDay: 2, pool: [] },
+  frozen_board: { name: 'Bounty Board', title: 'The Frozen Reach', map: 'rimeshore', x: 33.5, y: 75.5, perDay: 2, pool: [] },
+  stilt_board: { name: 'Bounty Board', title: 'Stilt-Home', map: 'mirewell', x: 81.5, y: 31.5, perDay: 2, pool: [] },
+  mines_board: { name: 'Bounty Board', title: 'The Deep Mines', map: 'nidavellir', x: 70.5, y: 30.5, perDay: 2, pool: [] },
+  roots_board: { name: 'Bounty Board', title: 'The Road of the Dead', map: 'helheim', x: 59.5, y: 80.5, perDay: 2, pool: [] },
+});
+// The East Reach and Grimsfield (Ashen Fields), the Wolf Den
+bounty('bb_reach_husks', 'reach_board', 'Bounty: Husks in the Barley', { summary: 'Hallbera’s barley is full of scarecrows that walk. She wants it full of barley.', obj: [{ type: 'kill', mob: 'scarecrow_husk', n: 10 }] });
+bounty('bb_reach_burlap', 'reach_board', 'Bounty: Scorched Burlap', { summary: 'Hallbera patches the barn roof with husk-burlap. It burns, but so does everything now.', obj: [{ type: 'collect', item: 'burlap', n: 8 }] });
+bounty('bb_grimsfield', 'reach_board', 'Bounty: Wolves of Grimsfield', { summary: 'Wolves are digging up Grimsfield’s dead. The dead have had enough trouble.', obj: [{ type: 'kill', mob: 'ash_wolf', n: 8 }] });
+bounty('bb_wolfden', 'reach_board', 'Bounty: The Den-Mother', { summary: 'The Den-Mother is back in the Wolf Den, south of Grimsfield. Hallbera’s goats would like her gone again.', obj: [{ type: 'kill', mob: 'den_mother', n: 1 }] });
+// The Hunters’ Lodge (Withered Wood), the Old Barrow
+bounty('bb_lodge_claws', 'lodge_board', 'Bounty: Wolf Claws', { summary: 'Ásvör trades wolf claws to the smiths for arrowheads. She is short this week.', obj: [{ type: 'collect', item: 'wolf_claw', n: 8 }] });
+bounty('bb_barrow_wight', 'lodge_board', 'Bounty: The Barrow-Wight', { summary: 'Hrothgar Bear-Arm is holding the Old Barrow again. Lay him down, gently; he was a hero once.', obj: [{ type: 'kill', mob: 'barrow_wight', n: 1 }] });
+// The Frozen Reach (Rimeshore), the Ice Cave
+bounty('bb_frozen_knights', 'frozen_board', 'Bounty: Shell Knights on the Ice', { summary: 'Shell Knights crawl up through the leads in the sea ice. Kolfinna’s sealers want them back down.', obj: [{ type: 'kill', mob: 'shell_knight', n: 8 }] });
+bounty('bb_frozen_wraiths', 'frozen_board', 'Bounty: Ice Wraiths', { summary: 'Ice Wraiths drift around the frozen longship at night, calling the crew by name.', obj: [{ type: 'kill', mob: 'ice_wraith', n: 10 }] });
+bounty('bb_frozen_jelly', 'frozen_board', 'Bounty: Frostjelly', { summary: 'The sealing camp burns frostjelly in its lamps. It smells, but it does not go out.', obj: [{ type: 'collect', item: 'frost_jelly', n: 8 }] });
+bounty('bb_icecave', 'frozen_board', 'Bounty: The Frozen Helmsman', { summary: 'The Helmsman is singing in the Ice Cave under the Singing Berg again. Kolfinna cannot sleep for it.', obj: [{ type: 'kill', mob: 'frozen_helmsman', n: 1 }] });
+// Stilt-Home (Mirewell), the Flooded Grotto
+bounty('bb_stilt_leeches', 'stilt_board', 'Bounty: Leeches under the Piles', { summary: 'Leeches are eating the stilts. When the stilts go, so does Stilt-Home.', obj: [{ type: 'kill', mob: 'mire_leech', n: 12 }] });
+bounty('bb_stilt_hags', 'stilt_board', 'Bounty: Marsh Hags', { summary: 'The hags sing the children out onto the boardwalks at night. Unnr wants the singing stopped.', obj: [{ type: 'kill', mob: 'marsh_hag', n: 8 }] });
+bounty('bb_stilt_skins', 'stilt_board', 'Bounty: Slick Toadskin', { summary: 'Stilt-Home waterproofs its roofs with toadskin. The roofs are leaking.', obj: [{ type: 'collect', item: 'toad_skin', n: 8 }] });
+bounty('bb_grotto', 'stilt_board', 'Bounty: The Grotto-Lurker', { summary: 'Something is taking the offerings in the Flooded Grotto again. It is the Lurker. It is always the Lurker.', obj: [{ type: 'kill', mob: 'grotto_lurker', n: 1 }] });
+// The Deep Mines (Nidavellir), the Old Adit
+bounty('bb_mines_amethyst', 'mines_board', 'Bounty: Amethyst Shards', { summary: 'The cutters in the Deep Mines pay for clean amethyst. The spiders grow it; take it from them.', obj: [{ type: 'collect', item: 'amethyst', n: 8 }] });
+bounty('bb_mines_wings', 'mines_board', 'Bounty: Bat Wings', { summary: 'Bats have nested in the mine frames. The miners want the frames back, and the wings for glue.', obj: [{ type: 'collect', item: 'bat_wing', n: 10 }] });
+bounty('bb_mines_runes', 'mines_board', 'Bounty: Rune Stones', { summary: 'Every golem in the Deep Mines carries a rune stone. Nýr wants them, to count the shifts properly.', obj: [{ type: 'collect', item: 'rune_stone', n: 5 }] });
+bounty('bb_adit', 'mines_board', 'Bounty: The Iron Foreman', { summary: 'The Iron Foreman is counting the twelve in the Old Adit again. Help him finish the tally.', obj: [{ type: 'kill', mob: 'iron_foreman', n: 1 }] });
+// The Road of the Dead (Helheim), the Grey Roots
+bounty('bb_roots_spawn', 'roots_board', 'Bounty: The Brood on the Road', { summary: 'Níðhöggr’s brood are crawling up out of the Grey Roots onto the Road of the Dead. The dead are slow; the brood are not.', obj: [{ type: 'kill', mob: 'nidhogg_spawn', n: 10 }] });
+bounty('bb_roots_ice', 'roots_board', 'Bounty: Gjöll Ice', { summary: 'The broken waystation needs Gjöll ice for its lanterns. The draugr carry it frozen in their beards.', obj: [{ type: 'collect', item: 'gjoll_ice', n: 6 }] });
+bounty('bb_grey_roots', 'roots_board', 'Bounty: The Root-Gnawer', { summary: 'The Root-Gnawer is nearly through its root. Eir would like it to stop before it is.', obj: [{ type: 'kill', mob: 'root_gnawer', n: 1 }] });
+for (const id of BOARDS.roots_board.pool) { const r = QUESTS[id].reward; r.items = (r.items || []).concat([['hel_obol', 4]]); }
+
 /* ---------- Titles and achievements (round 7) ---------- */
 Object.assign(TITLES, { hels_guest: 'Guest of Eljudnir', hound_breaker: 'Hound-Breaker', dragonsbane: 'Níðhöggr’s Bane', deep_walker: 'Deep-Walker', root_diver: 'Root-Diver', hel_champion: 'Champion of Eljudnir' });
 ACHIEVEMENTS.push(

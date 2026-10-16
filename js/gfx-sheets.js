@@ -685,8 +685,20 @@ function sectorToDir(json, s) {
 }
 // Clamp/loop a frame index for an action; missing action -> idle. Returns a shared scratch object (read it at once).
 const _SF = { act: 'idle', f: 0 };
+/* Weapon-specific action rows (polish, P3's Valkyrie spear set): a body sheet may carry `<act>@<variant>` rows (e.g.
+   attack1@spear, attack2@spear, heavy@spear: same frame counts, durs and hit as the plain rows). sheetPlayerPose plays
+   the variant row when the body has it for the hero's weapon (WTYPE_VARIANT); a layer sheet without that row (another
+   hair style, a shield) falls back to the plain row, so every layer, the hero batch and the after-images stay on the
+   same frames. Names are cached: no per-frame strings. */
+const ACT_VAR = {}, ACT_BASE = {};
+function actVariant(A, act, wv) {
+  if (!wv) return act; const M = ACT_VAR[wv] || (ACT_VAR[wv] = {});
+  let k = M[act]; if (k === undefined) k = M[act] = act + '@' + wv;
+  return A[k] && A[k].frames > 0 ? k : act;
+}
+function actBase(act) { let b = ACT_BASE[act]; if (b === undefined) { const i = act.indexOf('@'); b = ACT_BASE[act] = i > 0 ? act.slice(0, i) : null; } return b; }
 function sheetFrame(json, act, f, phase) {
-  if (!sheetHas(json, act)) { act = 'idle'; if (!sheetHas(json, 'idle')) return null; f = Math.floor(time * (json.actions.idle.fps || 6) + (phase || 0)); }
+  if (!sheetHas(json, act)) { const b = actBase(act); if (b && sheetHas(json, b)) act = b; else { act = 'idle'; if (!sheetHas(json, 'idle')) return null; f = Math.floor(time * (json.actions.idle.fps || 6) + (phase || 0)); } }
   const a = json.actions[act], n = a.frames | 0;
   _SF.f = a.loop ? ((f % n) + n) % n : Math.max(0, Math.min(n - 1, f | 0)); _SF.act = act;
   return _SF;
@@ -836,6 +848,7 @@ function sheetPlayerPose(v, body, h) {
   // No skipped frames in timed one-shot actions: a 25-45 ms smear frame (squeezed further by the attack time warp) could
   // fall between two render frames at 60 Hz or on a slow frame. Advance at most one frame per render frame; the clock
   // catches up on the next held frame (the impact lands at most a frame late).
+  act = actVariant(A, act, WTYPE_VARIANT[heroWtype(h)]);   // (weapon-specific rows, see actVariant)
   { const o = v.pose, a = A[act]; if (o && o.act === act && a && !a.loop && hasDurs(a) && f > o.f + 1) f = o.f + 1; }
   const r = sheetFrame(body, act, f), ra = r ? r.act : 'idle', rf = r ? r.f : 0;
   if (v.act !== ra) { v.act = ra; v.actT = time; }
@@ -974,7 +987,7 @@ function placeSheetVis(v, e, act, d, f, flip, st, hairHex) {
    gets the body's scale (mirror, squash, 1/COSP stretch), so the hat shears exactly like the composited image. */
 function headAnchor(bodyL) {
   const j = bodyL.rec.json, H = j.anchors && j.anchors.head; if (!H) return null;
-  const A = H[bodyL.fa] || (j.actions[bodyL.fa] && H[j.actions[bodyL.fa].alias]), D = A && A[_hatD];   // alias rows (mount sit/pickup/stance)
+  const A = H[bodyL.fa] || (j.actions[bodyL.fa] && H[j.actions[bodyL.fa].alias]) || (actBase(bodyL.fa) && H[actBase(bodyL.fa)]), D = A && A[_hatD];   // alias rows (mount sit/pickup/stance)
   return D ? D[Math.max(0, Math.min(D.length - 1, bodyL.ff | 0))] : null;
 }
 let _hatD = 0;

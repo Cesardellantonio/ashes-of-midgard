@@ -784,6 +784,18 @@ const mobAim = m => PARTY && PARTY.members.length > 1 && m.target && !m.target.d
 // Perf round 5: the hit functions only read their options; callers that pass none share one frozen empty object
 // instead of allocating {} per blow.
 const NOOPT = Object.freeze({});
+/* Airborne evasion (design/jump-traversal.md, "Air attacks and airborne evasion"): while the struck hero is more than
+   AIRLOW.z tiles off the ground (h.z, in sprite px: action.js heroJump), monster blows flagged `low` miss ("Dodged").
+   Low: a basic attack whose data says `low: true`, or by default a melee one (not ranged, not magic, not `air`) with
+   range <= AIRLOW.melee; an ability with `a.low === true`, or by default the ground-impact kinds in AIRLOW.abil (slam,
+   nova, the leap's landing and the lunge) unless `a.air`. `low: false` opts out. The hero's z is read when the blow
+   lands (the 0.32 s swing delay, a telegraph's boom), not when it was wound up. Ranged shots, spells, rain, breath,
+   waves, curses and `air` attacks hit an airborne hero as usual. */
+const AIRLOW = { z: 0.35, melee: 1.6, abil: { slam: 1, nova: 1, leap: 1, lunge: 1 } };
+const LOWOPT = Object.freeze({ low: true });
+const heroAirZ = h => (h && h.z > 0 ? h.z / (typeof PXU !== 'undefined' ? PXU : 36) : 0);
+const mobLowMelee = d => d.low === true || (d.low !== false && !d.ranged && !d.magic && !d.air && (d.range || 1) <= AIRLOW.melee);
+const abilLow = a => !!a && (a.low === true || (a.low !== false && !a.air && !!AIRLOW.abil[a.id]));
 function physHit(m, mul, o = NOOPT) {
   if (!m || m.dead || m.d.inert) return;
   if (m.gnaw) { aggro(m); floatText(m, 'Immune', 'miss'); return; }   // round 7: Níðhöggr feeding on the root
@@ -840,6 +852,7 @@ function mobStrike(m, mul = 1, o = NOOPT, h) {
   if (h && h !== P) return withHero(h, mobStrike, m, mul, o);
   if (P.dead) return;
   if (P.iframes > 0) { floatText(P, 'Dodge', 'miss'); if (tutMine()) tutEvent('dodged', { avoided: true, mob: m.type }); return; }
+  if (o.low && heroAirZ(P) > AIRLOW.z) { floatText(P, 'Dodged', 'miss'); return; }   // jumped over a low blow (AIRLOW)
   let guard = 1;
   if (P.blocking && !P.dodgeT && !o.unblockable) {   // round 7: unblockable blasts ignore the guard (dodge them)
     const dx = m.x - P.x, dy = m.y - P.y, d = hyp(dx, dy) || 1;
@@ -1039,7 +1052,7 @@ function trapAdd(pos, rune, col, onTrigger) {
 const wardAt = (x, y) => zones.some(z => z.ward && hyp(z.x - x, z.y - y) <= z.r);
 function updateZones(dt) {
   for (let i = zones.length - 1; i >= 0; i--) {
-    const z = zones[i]; z.t += dt;
+    const z = zones[i]; if (!z) continue; z.t += dt;   // a tick may remove other zones (the array shrinks under the loop)
     const own = PARTY && z.h && !z.hostile ? z.h : P;   // cycle 8: a hero's zone follows / ticks for that hero
     if (z.follow) { z.x = own.x; z.y = own.y; }
     if (z.trap) {
@@ -1050,7 +1063,7 @@ function updateZones(dt) {
       continue;
     }
     if (z.every > 0) while (z.t >= z.next && z.next < z.dur) { z.next += z.every; try { if (own !== P) asOwner(own, z.tick, z); else z.tick(z); } catch (e) { console.error(e); } }
-    if (z.t >= z.dur) { rmAt(zones, i); if (z.end) { if (own !== P) asOwner(own, z.end, z); else z.end(z); } }
+    if (z.t >= z.dur) { const k = zones[i] === z ? i : zones.indexOf(z); if (k >= 0) rmAt(zones, k); if (z.end) { if (own !== P) asOwner(own, z.end, z); else z.end(z); } }
   }
 }
 // The first mob (in mobs[] order) inside a trap's trigger radius (perf round 5: grid candidates, same answer).
@@ -1265,7 +1278,7 @@ function teleParty(t) {
   for (const h of PARTY.members) {
     if (h.dead || hyp(h.x - t.x, h.y - t.y) > t.r || (g && g.indexOf(h) >= 0)) continue;
     if (g) { g.push(h); t.grp.hit = true; }
-    if (wardAt(t.x, t.y)) { floatText(h, 'Warded', 'info'); ring(t.x, t.y, t.r, '#9fe0c0'); } else mobStrike(t.m, t.mul || t.a.mul, Object.assign({ sure: true, magic: true }, t.a.hit || {}, t.a.parry ? { parry: t.a.parry } : {}), h);
+    if (wardAt(t.x, t.y)) { floatText(h, 'Warded', 'info'); ring(t.x, t.y, t.r, '#9fe0c0'); } else mobStrike(t.m, t.mul || t.a.mul, Object.assign({ sure: true, magic: true }, t.a.hit || {}, t.a.parry ? { parry: t.a.parry } : {}, abilLow(t.a) ? LOWOPT : null), h);
   }
 }
 function telegraph(x, y, r, dur, boom, m, a, grp) { const t = { x, y, r, t: 0, dur, boom, m, a }; if (grp) { t.grp = grp; t.shape = grp.shape; } teles.push(t); return t; }
@@ -1293,6 +1306,7 @@ function banner(a, b, cls = '') {
   const el = $('banner'); el.innerHTML = `<div class="bnr ${cls}"><div class="a">${esc(a)}</div>${b ? `<div class="b">${esc(b)}</div>` : ''}</div>`;
 }
 function log(msg, cls = 'sys') {
+  if (cls === 'warn' && typeof uiSnd === 'function') uiSnd('error');   // polish round: a refusal has a sound (throttled in ui.js)
   const c = $('chat'); const d = document.createElement('div'); d.className = cls; d.textContent = msg; c.appendChild(d);
   while (c.children.length > 40) c.removeChild(c.firstChild);
 }
@@ -1636,7 +1650,7 @@ function updateMob(m, dt) {
         m.atkCD = d.aspd * (m.slow > 0 ? 1 + 0.1 * (m.slowLv || 1) : 1); m.atkAnim = 0;
         if (d.ranged) shot(m, tg, d.shot || 'arrow', () => { if (!m.dead) mobStrike(m, 1, d.magic ? { magic: true } : {}, tg); }, { spd: d.shot && d.shot !== 'arrow' ? 11 : 13 });
         else if (d.magic) after(0.32, () => { if (!m.dead && !tg.dead && !(m.stun > 0) && dist(m, tg) <= d.range + 0.9) mobStrike(m, 1, { magic: true }, tg); });
-        else after(0.32, () => { if (!m.dead && !tg.dead && !(m.stun > 0) && dist(m, tg) <= d.range + 0.9) mobStrike(m, 1, NOOPT, tg); });
+        else after(0.32, () => { if (!m.dead && !tg.dead && !(m.stun > 0) && dist(m, tg) <= d.range + 0.9) mobStrike(m, 1, mobLowMelee(d) ? LOWOPT : NOOPT, tg); });
       }
     } else {
       m.repath -= dt;
@@ -1673,7 +1687,7 @@ function update(dt) {
   time += dt;
   if (TRAVEL.phase) travelTick(dt);   // mapfix F3
   if (PARTY && PARTY.members.indexOf(P) < 0) PARTY = null;   // cycle 8: a new game (or a test) replaced the hero
-  for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { rmAt(timers, i); if (PARTY && t.h !== P) asOwner(t.h, t.fn); else t.fn(); } }
+  for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; if (!t) continue; t.t -= dt; if (t.t <= 0) { rmAt(timers, i); if (PARTY && t.h !== P) asOwner(t.h, t.fn); else t.fn(); } }
   if (started) { ambientTick(dt); updatePlayer(dt); if (PARTY && PARTY.members.length > 1 && typeof squadUpdate === 'function') squadUpdate(dt); updateZones(dt); questTick(dt); compUpdate(dt); if (RUSH && RUSH.on) rushTick(dt); tutMoveTick(); if (typeof TUTORIAL !== 'undefined' && TUTORIAL) TUTORIAL.tick(dt); }
   if (typeof CINE !== 'undefined' && CINE.active) { if (P) P.iframes = Math.max(P.iframes || 0, 0.3); } // scenes freeze the monsters and shield you
   else if (!AILOD.on || !P) for (const m of mobs) updateMob(m, dt);
@@ -1689,21 +1703,21 @@ function update(dt) {
   }
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].dead && mobs[i].deathT > 0.8) rmAt(mobs, i);
   for (let i = projs.length - 1; i >= 0; i--) {
-    const p = projs[i]; p.t += dt;
+    const p = projs[i]; if (!p) continue; p.t += dt;
     const tgt = p.to; if ((tgt.dead && tgt !== P) || (tgt === P && P.dead) || p.t > 3) { rmAt(projs, i); continue; }
     const dx = tgt.x - p.x, dy = tgt.y - p.y, dz = chestH(tgt) - p.zu, d = hyp3(dx, dy, dz), st = p.spd * dt;
     if (d <= st + 0.25) { rmAt(projs, i); if (PARTY && p.h !== P) asOwner(p.h, p.onHit); else p.onHit(); if (p.kind !== 'arrow') burst(tgt.x, tgt.y, 30, PCOL[p.kind], 12, 2.2); }
     else { p.vx = dx / d; p.vy = dy / d; p.vz = dz / d; p.x += p.vx * st; p.y += p.vy * st; p.zu += p.vz * st; }
   }
   for (let i = teles.length - 1; i >= 0; i--) {
-    const t = teles[i]; t.t += dt;
+    const t = teles[i]; if (!t) continue; t.t += dt;
     if (t.t >= t.dur) {
       rmAt(teles, i); if (t.m.dead) continue; t.boom();
       // Blasts of one cone / wave share a group: the player is hit at most once per group.
       if (PARTY && PARTY.members.length > 1) { teleParty(t); continue; }   // cycle 8: every hero under it (once per group each)
       if (!P.dead && hyp(P.x - t.x, P.y - t.y) <= t.r && !(t.grp && t.grp.hit)) {
         if (t.grp) t.grp.hit = true;
-        if (wardAt(t.x, t.y)) { floatText(P, 'Warded', 'info'); ring(t.x, t.y, t.r, '#9fe0c0'); } else mobStrike(t.m, t.mul || t.a.mul, Object.assign({ sure: true, magic: true }, t.a.hit || {}, t.a.parry ? { parry: t.a.parry } : {}));   // round 7: a.hit / a.parry
+        if (wardAt(t.x, t.y)) { floatText(P, 'Warded', 'info'); ring(t.x, t.y, t.r, '#9fe0c0'); } else mobStrike(t.m, t.mul || t.a.mul, Object.assign({ sure: true, magic: true }, t.a.hit || {}, t.a.parry ? { parry: t.a.parry } : {}, abilLow(t.a) ? LOWOPT : null));   // round 7: a.hit / a.parry
       }
     }
   }

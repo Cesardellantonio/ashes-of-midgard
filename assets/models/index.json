@@ -5299,6 +5299,67 @@
    ],
    "blocking": true,
    "kit": "helheim"
+  },
+  {
+   "id": "field_haystack",
+   "file": "field_haystack.glb",
+   "kind": "decor",
+   "footprint": [
+    1,
+    1
+   ],
+   "height": 0.9,
+   "castShadow": true,
+   "sway": false,
+   "notes": "Rounded golden haystack, rope-bound, loose straw round its foot (fields, farmyards, barns).",
+   "tris": 484,
+   "bytes": 24872,
+   "materials": [
+    "hay",
+    "rope"
+   ],
+   "blocking": true
+  },
+  {
+   "id": "field_log",
+   "file": "field_log.glb",
+   "kind": "decor",
+   "footprint": [
+    1,
+    1
+   ],
+   "height": 0.45,
+   "castShadow": true,
+   "sway": false,
+   "notes": "Cut length of timber lying along X, ringed end grain, a branch stub and a patch of moss (fields, woodpiles, yards).",
+   "tris": 196,
+   "bytes": 52860,
+   "materials": [
+    "bark_brown",
+    "endgrain",
+    "moss"
+   ],
+   "blocking": true
+  },
+  {
+   "id": "field_stump",
+   "file": "field_stump.glb",
+   "kind": "decor",
+   "footprint": [
+    1,
+    1
+   ],
+   "height": 0.35,
+   "castShadow": true,
+   "sway": false,
+   "notes": "Felled-tree stump with root flares and a ringed top (chopping block, field edge).",
+   "tris": 242,
+   "bytes": 40960,
+   "materials": [
+    "bark_brown",
+    "endgrain"
+   ],
+   "blocking": true
   }
  ]
 }

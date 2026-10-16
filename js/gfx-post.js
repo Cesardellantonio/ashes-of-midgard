@@ -338,7 +338,7 @@ const POST = (() => {
     mComp = compMat({ DOF: dof, DEPTH: mist || heat ? 1 : 0, ATMO: atmo ? 1 : 0, MIST: mist ? 1 : 0, HEAT: heat ? 1 : 0, UPS: sc < 1 ? 1 : 0 });
     U.uScnSize.value.set(S.w, S.h);
     U.tScene.value = src; U.tBloom.value = S.mips.length ? S.mips[0].texture : null; U.tDofA.value = S.dA ? S.dA.texture : null; U.tDofB.value = S.dB ? S.dB.texture : null;
-    U.uExp.value = R.exposure; U.uBloom.value = S.mips.length ? B.strength : 0;
+    U.uExp.value = R.exposure; U.uBloom.value = S.mips.length ? B.strength * (GFX.reduceFx ? 0.65 : 1) : 0;   // (polish: Options "Reduce effects" softens the glow)
     const zk = clamp(40 / cam.dist, 1, 2);   // zoomed in: keep the same world area around the player sharp
     U.uFocus.value = S.focus; U.uBand.value = D.band * zk; U.uRamp.value = D.ramp * Math.sqrt(zk); U.uTop.value = D.top; U.uBot.value = D.bottom;
     U.uVig.value = R.vignette; U.uGrain.value = R.grain; U.uTime.value = t;

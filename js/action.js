@@ -8,7 +8,7 @@
    cooldown about to end) are buffered and fire the moment it can act (CTRL.buf, BUF).
    Classic (mouse) mode: Space jumps, the rest is click-to-move. Click-to-move keeps working alongside action mode.
    ========================================================= */
-const CTRL = { mode: store('aom-ctrl') || 'action', keys: new Set(), pad: null, padPrev: [], lock: null, page2: false, padLB: false, buf: null, rbUsed: false, moveAt: -1, movePrev: false, castAt: -1, castPd: null };
+const CTRL = { mode: store('aom-ctrl') || 'action', keys: new Set(), pad: null, touch: null, padPrev: [], lock: null, page2: false, padLB: false, buf: null, rbUsed: false, moveAt: -1, movePrev: false, castAt: -1, castPd: null };
 let HITSTOP = 0, SHAKE = 0;
 /* Anime timing hooks (design/anime-anim-contract.md):
    - animHitHint (gfx-sheets.js) is told when each swing's damage lands, so sheets with per-frame `durs` show their
@@ -35,7 +35,8 @@ const WINKEYS = {
   classic: { KeyA: 'status', KeyI: 'inv', KeyE: 'equip', KeyS: 'skills', KeyJ: 'journal', KeyH: 'help', KeyW: 'worldmap', KeyP: 'pet' },
 };
 // Comma is not an action key: ui.js opens the World Map on ',' in both modes (and on W in classic mode).
-const ALTWIN = { KeyA: 'status', KeyC: 'status', KeyE: 'inv', KeyQ: 'equip', KeyS: 'skills', KeyU: 'journal', KeyJ: 'journal', KeyH: 'help', KeyI: 'inv', KeyW: 'worldmap', KeyP: 'pet', KeyL: 'loadout', KeyK: 'keys' };
+// Polish round: Alt+O opens the Options window; Alt+K ('keys') opens it on the Controls tab.
+const ALTWIN = { KeyA: 'status', KeyC: 'status', KeyE: 'inv', KeyQ: 'equip', KeyS: 'skills', KeyU: 'journal', KeyJ: 'journal', KeyH: 'help', KeyI: 'inv', KeyW: 'worldmap', KeyP: 'pet', KeyL: 'loadout', KeyK: 'keys', KeyO: 'options' };
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 // Every key action mode takes for itself (kept up to date by ctlKeysRebuilt when keys are rebound).
 const ACTION_KEYS = new Set();
@@ -57,28 +58,39 @@ function setCtrlMode(m) {
 }
 function refreshKeyHints() {
   const map = WINKEYS[CTRL.mode]; const inv = {}; for (const k in map) inv[map[k]] = keyLabel(k);
-  document.querySelectorAll('.menu [data-win]').forEach(b => { const kb = b.querySelector('kbd'); if (kb) kb.textContent = inv[b.dataset.win] || ''; });
+  // polish round: a window with no plain key shows its Alt key (Status: Alt+C in action mode, where A moves)
+  document.querySelectorAll('.menu [data-win]').forEach(b => { const kb = b.querySelector('kbd'); if (kb) kb.textContent = inv[b.dataset.win] || ALT_HINT[b.dataset.win] || ''; });
 }
+const ALT_HINT = { status: 'Alt+C', options: 'Alt+O' };
 const keyLabel = code => code === 'Comma' ? ',' : code.replace('Key', '');
 const winKey = id => { const map = WINKEYS[CTRL.mode]; for (const k in map) if (map[k] === id) return keyLabel(k); return ''; };
 
 /* ---------- Input buffer ----------
    ctlPress(kind, arg): kind 'light' | 'heavy' | 'dodge' | 'jump' | 'skill' (arg: the slot index). When the hero is busy
    for at most BUF.max more seconds, the press waits in CTRL.buf and fires as soon as it is free (BUF.grace after that
-   it expires); a later press replaces it. ctlBusy says for how long a kind of press would still be refused. */
+   it expires); a later press replaces it. ctlBusy says for how long a kind of press would still be refused; `at` is when
+   the press was made (air attacks: only a press made while airborne becomes a plunge, see AIR). */
 const BUF = { max: 0.6, grace: 0.12 };
 function jumpLeft() {
   const J = P.jump; if (!J) return 0;
   if (J.ph === 'crouch') return JUMP.crouch - J.t + JUMP.air + JUMP.land;
-  return J.ph === 'air' ? JUMP.air - J.t + JUMP.land : Math.max(0.001, JUMP.land - J.t);
+  if (J.air && J.ph === 'air') return Math.max(0, AIR.heavy.hang - J.air.t) * (J.air.ph === 'hang') + (P.z || 0) / airDiveSpd() + J.landDur;
+  return J.ph === 'air' ? JUMP.air - J.t + JUMP.land : Math.max(0.001, (J.landDur || JUMP.land) - J.t);
 }
-function ctlBusy(kind, arg) {
+function ctlBusy(kind, arg, at) {
   if (!P || P.dead) return 0;
   let l = 0; const m = v => { if (v > l) l = v; };
   if (P.dodgeT > 0) m(P.dodgeT);
   if (P.dash) m(0.15);
   if (kind === 'jump') { if (P.casting) m(P.castT); return l; }
-  if (P.jump) m(kind === 'skill' && P.jump.ph === 'land' ? 0 : jumpLeft());
+  if (P.jump) {
+    const J = P.jump;
+    if ((kind === 'light' || kind === 'heavy') && airPressOK(P, at === undefined ? time : at)) m(Math.max(0, P.jumpAt + AIR.minAir - time));
+    else if (kind === 'skill' && J.ph === 'land' && !J.air) { /* landing: skills go */ }
+    else if (kind === 'skill' && !J.air && J.ph !== 'land' && airSkillOK(P.skillSlots && P.skillSlots[arg])) { /* a ranged / magic skill in the air */ }
+    else if (kind === 'dodge' && J.air) { if (J.ph !== 'land') m(jumpLeft() - J.landDur); }   // a dodge cancels an air attack's landing recovery (one pressed in the dive rolls on touch-down)
+    else m(jumpLeft());
+  }
   if (kind === 'dodge') return l;
   if (P.casting) m(P.castT);
   if (P.swingT > 0) m(kind === 'light' ? P.swingT - 0.29 : P.swingT);   // a light press under 0.3 s queues the next hit itself
@@ -87,11 +99,14 @@ function ctlBusy(kind, arg) {
 }
 function ctlPress(kind, arg) {
   if (!P || !started) return false;
-  const left = ctlBusy(kind, arg);
-  if (left > 0) { CTRL.buf = left <= BUF.max ? { kind, arg, until: time + left + BUF.grace, release: false } : null; return false; }
+  // a melee / self skill pressed in the air is refused at once (not held for the landing)
+  if (kind === 'skill' && P.jump && P.jump.ph !== 'land' && !P.jump.air) { const id = P.skillSlots && P.skillSlots[arg]; if (id && SKILLS[id] && !airSkillOK(id)) { CTRL.buf = null; airRefuse(); return false; } }
+  const left = ctlBusy(kind, arg, time);
+  if (left > 0) { CTRL.buf = left <= BUF.max ? { kind, arg, at: time, z: P.z || 0, until: time + left + BUF.grace, release: false } : null; return false; }
   CTRL.buf = null; return ctlFire(kind, arg);
 }
 function ctlFire(kind, arg, b) {
+  AIRQ.z = b && b.z !== undefined && (kind === 'light' || kind === 'heavy') ? b.z : null;   // a buffered air press keeps the height it was made at
   switch (kind) {
     case 'light': actLight(); return true;
     case 'heavy': actHeavyStart(); if (b && b.release) actHeavyRelease(); return true;
@@ -104,7 +119,7 @@ function ctlFire(kind, arg, b) {
 function ctlBufTick() {
   const b = CTRL.buf; if (!b) return;
   if (P.dead || time > b.until) { CTRL.buf = null; return; }
-  if (ctlBusy(b.kind, b.arg) <= 0) { CTRL.buf = null; ctlFire(b.kind, b.arg, b); }
+  if (ctlBusy(b.kind, b.arg, b.at) <= 0) { CTRL.buf = null; ctlFire(b.kind, b.arg, b); }
 }
 // Casts the skill on slot i (0-7) the way the hotbar does (useSkill: the lock or soft target, ground skills on the
 // lock or ahead). A keyboard cast in reach starts at once, even mid-stride; one a few steps away closes in first.
@@ -205,6 +220,7 @@ function moveInput() {
     iy = (k.has(B.up) || k.has('ArrowUp') ? 1 : 0) - (k.has(B.down) || k.has('ArrowDown') ? 1 : 0);
   }
   if (CTRL.pad) { ix += CTRL.pad.x; iy -= CTRL.pad.y; }
+  if (CTRL.touch) { ix += CTRL.touch.x; iy -= CTRL.touch.y; }   // polish round: the touch stick (ui.js)
   if (hyp(ix, iy) < 0.25) { CAMX.inA = null; CAMX.autoAcc = 0; return null; }
   // Input latch (camera round): what auto-follow turned since the input last changed is taken back out, so a held
   // direction keeps its heading in the world while the camera swings behind it; turning the input lets it go smoothly.
@@ -432,6 +448,7 @@ function actLockCycle() {
 /* ---------- Moves ---------- */
 function canAct() { return P && !P.dead && !P.casting && !(P.dodgeT > 0) && !P.jump; }
 function actLight() {
+  if (P && P.jump) { if (airReady()) airStart('light'); return; }   // J in the air: the plunge (AIR)
   if (!canAct() || P.charge >= 0) return;
   if (P.swingT > 0) { if (P.swingT < 0.3) P.queued = 'light'; return; }
   const swing = Math.max(0.26, 0.9 / S.aspd), step = P.combo % 3, fin = step === 2;
@@ -449,6 +466,7 @@ function actLight() {
   if (fin) after(swing * 0.45, () => ring(P.x + P.fx * 0.9, P.y + P.fy * 0.9, 1.1, '#fff0b0'));
 }
 function actHeavyStart() {
+  if (P && P.jump) { if (airReady()) airStart('heavy'); return; }   // K in the air: the slam (AIR)
   if (!canAct() || P.swingT > 0 || P.charge >= 0) return;
   if (P.stamina < 15) { floatText(P, 'Tired', 'miss'); return; }
   P.charge = 0; P.atkAnim = -1; P.sitting = false; P.path = null; P.target = null;
@@ -475,7 +493,7 @@ function meleeArc(range, cone, mul, o) {
   const one = m => {
     if (m.dead) return; const dx = m.x - P.x, dy = m.y - P.y, d = hyp(dx, dy); const r = range + (m.d.size || (m.d.look && m.d.look.scale) || 1) * 0.35;
     if (d > r) return; const dot = d < 0.3 ? 1 : (dx * P.fx + dy * P.fy) / d; if (dot < cone) return;
-    const hp = m.hp; physHit(m, mul, o);
+    const hp = m.hp; if (o.each) o.each(m, mul, o); else physHit(m, mul, o);   // o.each: per-target options (air attacks)
     if (m.hp < hp && !m.dead) m.stun = Math.max(m.stun || 0, m.d.boss ? (o.heavy ? 0.3 : 0) : o.stun);
     hit++;
   };
@@ -492,7 +510,8 @@ function meleeArc(range, cone, mul, o) {
   return hit;
 }
 function actDodge() {
-  if (!P || P.dead || P.dodgeT > 0 || P.jump) return;
+  if (!P || P.dead || P.dodgeT > 0) return;
+  if (P.jump) { if (P.jump.air && P.jump.ph === 'land') P.jump = null; else return; }   // rolls out of an air attack's landing recovery
   if (P.stamina < 22) { floatText(P, 'Tired', 'miss'); return; }
   if (P.casting) cancelCast();
   P.stamina -= 22; P.stamT = 0.7;
@@ -552,7 +571,7 @@ function actionUpdate(dt) {
   const mv = !!moveInput(); if (mv && !CTRL.movePrev) CTRL.moveAt = time; CTRL.movePrev = mv;   // when the stick / keys were last pushed
   if (CTRL.buf) ctlBufTick();
   let busy = false;
-  if (P.jump) { jumpMove(dt); P.moving = false; return true; }   // airborne / landing: momentum + air control, no attacks or paths
+  if (P.jump) { jumpMove(dt); P.moving = false; if (P.casting) heroAct(dt); return true; }   // airborne / landing: momentum + air control, no paths (an air cast runs on)
   if (P.dodgeT > 0) {
     P.dodgeT -= dt; const k = Math.max(0, P.dodgeT / 0.34); stepMove(P.fx * (4 + 7 * k) * dt, P.fy * (4 + 7 * k) * dt);
     if (Math.random() < 0.5) parts.push({ x: P.x + rand(-0.2, 0.2), y: P.y + rand(-0.2, 0.2), z: 2, vx: -P.fx * 0.5, vy: -P.fy * 0.5, vz: rand(10, 30), life: 0.35, max: 0.35, col: '#d8d0c0', size: 2.5 });
@@ -606,6 +625,7 @@ function heroJump(h, o) {
 // Controlled hero, airborne: momentum + air control (through the walking collision); still while crouching / landing.
 function jumpMove(dt) {
   const J = P.jump; if (J.ph !== 'air') return;
+  if (J.air) { airSteer(J, dt); return; }
   const v = moveInput(), spd = S.move * JUMP.airCtl;
   let dx = J.vx * dt, dy = J.vy * dt;
   if (v) { dx += v[0] * spd * dt; dy += v[1] * spd * dt; P.fx = v[0]; P.fy = v[1]; }
@@ -615,6 +635,7 @@ function jumpLand(h, J) {
   h.z = 0; h.vz = 0;
   if (!JUMP.canLand(h.x, h.y, 0, h)) { h.x = J.x0; h.y = J.y0; }
   J.ph = 'land'; J.t = 0; h.jumpLandAt = time;
+  if (J.air) { try { if (h === P) airImpact(J); else if (typeof withHero === 'function') withHero(h, airImpact, J); } catch (e) { console.error(e); } }
   try { if (J.onLand) J.onLand(h); if (JUMP.onLand) JUMP.onLand(h); } catch (e) { console.error(e); }
 }
 function jumpTick(h, dt) {
@@ -622,13 +643,14 @@ function jumpTick(h, dt) {
   if (typeof map !== 'undefined' && J.map !== map) { h.jump = null; h.z = 0; h.vz = 0; return; }   // the map changed under the jump
   J.t += dt;
   if (J.ph === 'crouch') { if (J.t >= JUMP.crouch) { J.ph = 'air'; J.t -= JUMP.crouch; h.jumpAt = time; } else return; }
+  if (J.ph === 'air' && J.air) { airTick(h, J, dt); return; }
   if (J.ph === 'air') {
     const T = JUMP.air, v0 = 4 * JUMP.peak / T, g = 2 * v0 / T, t = Math.min(J.t, T);
     h.z = Math.max(0, v0 * t - g * t * t / 2); h.vz = v0 - g * t;
     if (J.t >= T) jumpLand(h, J);
     return;
   }
-  if (J.ph === 'land' && J.t >= JUMP.land) h.jump = null;
+  if (J.ph === 'land' && J.t >= (J.landDur || JUMP.land)) h.jump = null;
 }
 // Every hero's jump advances each tick, whatever it is doing (dead, swapped out of control, behind a dash).
 const _JH = [null];
@@ -642,15 +664,138 @@ if (typeof update === 'function' && !update._jump) {
   const update0 = update;
   try { update = function (dt) { const r = update0.apply(this, arguments); jumpTickAll(dt); return r; }; update._jump = true; } catch (e) { /* not writable */ }
 }
-// No skills in the air (attacks are refused by canAct; a click-mode target waits for the landing).
+// Skills in the air: only ranged / magic ones on an enemy (airSkillOK); others are refused with the usual feedback.
+// Nothing during an air attack's dive or its landing recovery. A click-mode target waits for the landing.
 if (typeof useSkill === 'function' && !useSkill._jump) {
   const useSkill0 = useSkill;
-  try { useSkill = function () { if (P && P.jump && P.jump.ph !== 'land') return; return useSkill0.apply(this, arguments); }; useSkill._jump = true; } catch (e) { /* not writable */ }
+  try {
+    useSkill = function (id) {
+      const J = P && P.jump;
+      if (J && (J.air || J.ph !== 'land')) { if (J.air || !airSkillOK(id)) { if (!J.air) airRefuse(); return; } }
+      return useSkill0.apply(this, arguments);
+    };
+    useSkill._jump = true;
+  } catch (e) { /* not writable */ }
 }
 // Warps (and zeny pick-up) wait for the landing: postMove (core.js) is held while the controlled hero is off the ground.
 if (typeof postMove === 'function' && !postMove._jump) {
   const postMove0 = postMove;
   try { postMove = function () { if (P && P.jump && P.jump.ph !== 'land') return; return postMove0.apply(this, arguments); }; postMove._jump = true; } catch (e) { /* not writable */ }
+}
+
+/* ---------- Air attacks (design/jump-traversal.md, "Air attacks and airborne evasion") ----------
+   J in the air: `air_attack`, a plunge. K in the air: `air_heavy`, a slam (AIR.heavy.hang s of hang time first, and
+   AIR.heavy.stam stamina like a ground heavy). Only a press made while airborne, at least AIR.minAir s after take-off,
+   becomes an air attack (ctlBusy / airPressOK): earlier ones wait in the input buffer, and a press from before the
+   take-off stays a ground attack after the landing. The hero then dives at AIR.dive x the jump's mean fall speed
+   (steering onto the soft target it picked), and the landing hits everything within the move's radius through
+   meleeArc / physHit (damage numbers, hit-stop, crit and elements as usual), with knockback and a stun.
+   Damage multiplier: the move's ground attack (light 1, uncharged heavy 1.6) x (base + k x the height fraction at the
+   press, h.z / JUMP.peak). Accuracy: AIR.hitSmall HIT against mobs with size < 1, +AIR.critBig % CRIT against size
+   >= 1.5; a monster caught mid-leap (m.leap, not a lunge's flat dash) takes AIR.intercept x damage and is knocked out
+   of its leap (its landing blast is called off). The landing recovery (h.jump.landDur, ph 'land') is cancelled by a dodge.
+   State: h.jump.air = { kind 'light' | 'heavy', ph 'hang' | 'dive' | 'land', t, hf, z0 (z when the dive began), mul,
+   tgt, hits }. The renderer plays the sheet's `air_attack` row (`air_heavy` when a sheet has one): phase.air frames
+   across the hang and dive, phase.land frames over the recovery; sheets without it play attack1 split at its hit frame
+   (airPose, wrapped onto sheetPlayerPose). */
+const AIR = {
+  minAir: 0.08, dive: 2.2, hitSmall: -15, critBig: 10, intercept: 1.25,
+  fam: { bow: 1, rod: 1, staff: 1, book: 1 },   // weapon families that may cast ranged skills in the air (and holy skills)
+  light: { atk: 1, base: 1.1, k: 0.6, r: 1.3, knock: 0.3, stun: 0.3, rec: 0.25, hang: 0, stam: 0 },
+  heavy: { atk: 1.6, base: 1.3, k: 0.7, r: 2.0, knock: 1.5, stun: 0.7, rec: 0.4, hang: 0.15, stam: 15 },
+};
+const AIRQ = { z: null };   // the height a buffered air press was made at (ctlFire -> airStart)
+const airDiveSpd = () => AIR.dive * 2 * JUMP.peak / JUMP.air;   // sprite px per second
+// The hero may start an air attack now / a press made at `at` may become one.
+function airPressOK(h, at) { const J = h.jump; return !!J && J.ph === 'air' && !J.air && h.jumpAt !== undefined && at >= h.jumpAt - 1e-9; }
+function airReady() { return !!P && !P.dead && !P.casting && airPressOK(P, time) && time - P.jumpAt >= AIR.minAir - 1e-9; }
+// Skills allowed in the air: on an enemy, ranged (reach >= 3) and of a bow / rod / staff / book wielder or holy
+// (data may force it either way with `air: true | false`).
+function airSkillOK(id) {
+  const sk = id && SKILLS[id]; if (!sk || sk.passive) return false;
+  if (sk.air !== undefined) return !!sk.air;
+  if (sk.tgt !== 'enemy') return false;
+  const lv = (P.skills && P.skills[id]) || 1;
+  return skillRange(sk, lv) >= 3 && (!!AIR.fam[S.wtype] || sk.el === 'holy');
+}
+function airRefuse() { hlog("You can't do that in the air.", 'warn'); floatText(P, 'Not in the air', 'miss'); }
+function airStart(kind) {
+  const J = P.jump, C = AIR[kind], z = AIRQ.z !== null ? AIRQ.z : P.z || 0; AIRQ.z = null;
+  if (C.stam && P.stamina < C.stam) { floatText(P, 'Tired', 'miss'); return false; }
+  if (C.stam) { P.stamina -= C.stam; P.stamT = 0.8; }
+  const hf = clamp(z / JUMP.peak, 0, 1), t = softTarget(C.r + 2.2, 0.2);
+  J.air = { kind, ph: C.hang > 0 ? 'hang' : 'dive', t: 0, hf, z0: P.z || 0, mul: C.atk * (C.base + C.k * hf), tgt: t, hits: 0 };
+  J.landDur = C.rec;
+  if (t) face(P, t);
+  P.swingT = 0; P.queued = null; P.charge = -1; P.combo = 0; P.sitting = false; P.path = null; P.target = null; P.goal = null;
+  Sfx.swing();
+  return true;
+}
+// Any hero's air attack advances here (jumpTick): the hang, then the dive to the ground.
+function airTick(h, J, dt) {
+  const A = J.air; A.t += dt;
+  if (A.ph === 'hang') { h.vz = 0; if (A.t < AIR.heavy.hang) return; A.ph = 'dive'; A.t = 0; A.z0 = h.z || 0; }
+  const v = airDiveSpd(); h.z = Math.max(0, (h.z || 0) - v * dt); h.vz = -v;
+  if (h.z <= 0) jumpLand(h, J);
+}
+// The controlled hero's dive drifts onto its target (stopping just short of it), else keeps the take-off momentum.
+function airSteer(J, dt) {
+  const A = J.air; if (A.ph !== 'dive') return;
+  const t = A.tgt;
+  if (t && !t.dead) {
+    const dx = t.x - P.x, dy = t.y - P.y, d = hyp(dx, dy), go = Math.min(Math.max(0, d - 0.45), 7 * dt);
+    if (d > 0.01 && go > 0) stepMove(dx / d * go, dy / d * go);
+  } else stepMove(J.vx * dt, J.vy * dt);
+}
+// Touch-down: the area hit (runs in the landing hero's context).
+function airImpact(J) {
+  const A = J.air, C = AIR[A.kind], heavy = A.kind === 'heavy'; A.ph = 'land';
+  if (P.dead) return;
+  const x = P.x, y = P.y;
+  A.hits = meleeArc(C.r - 0.35, -2, A.mul, { knock: C.knock, stun: C.stun, heavy, from: { x, y }, each: airHitOne });
+  ring(x, y, C.r, heavy ? '#ffb040' : '#fff0b0'); if (heavy) ring(x, y, C.r * 0.6, '#ffe0a0');
+  burst(x, y, 4, '#d8c8a0', heavy ? 26 : 16, heavy ? 3.6 : 2.6);
+  // (the renderer already puffs landing dust at h.jumpLandAt; the slam adds a wider, fainter one)
+  if (heavy && typeof VFX !== 'undefined' && VFX.flip) { try { VFX.flip('impact_dust', x, y, groundH(x, y), { sc: 1.2, a: 0.7 }); } catch (e) { /* the renderer is optional */ } }
+  SHAKE = Math.max(SHAKE, heavy ? 0.3 : 0.16);
+  if (heavy || !A.hits) Sfx.slam();
+}
+// One target of the landing (meleeArc o.each): the size rules and the mid-leap intercept.
+function airHitOne(m, mul, o) {
+  const sz = m.d.size || (m.d.look && m.d.look.scale) || 1, lp = !!(m.leap && !m.leap.flat), hp = m.hp;
+  physHit(m, mul * (lp ? AIR.intercept : 1), { knock: o.knock, from: o.from, hit: sz < 1 ? AIR.hitSmall : 0, crit: sz >= 1.5 ? AIR.critBig : 0 });
+  if (lp && m.hp < hp && !m.dead) {
+    const L = m.leap; floatText(m, 'Intercept!', 'crit'); m.leap = null; m.z = 0; m.path = null;
+    if (blocked(m.x, m.y)) { m.x = L.tx; m.y = L.ty; }   // knocked down over a wall: it falls where it was going
+    for (let i = teles.length - 1; i >= 0; i--) if (teles[i].m === m && teles[i].a && teles[i].a.id === 'leap') rmAt(teles, i);
+  }
+}
+// The pose for a hero in an air attack (see above); null leaves the renderer's own pick.
+function airPose(v, body, h, o) {
+  const A = body.actions, J = h.jump, X = J.air;
+  const row = X.kind === 'heavy' && sheetHas(body, 'air_heavy') ? 'air_heavy' : sheetHas(body, 'air_attack') ? 'air_attack' : sheetHas(body, 'attack1') ? 'attack1' : null;
+  if (!row) return null;
+  const land = J.ph === 'land', n = actN(A, row);
+  const k = land ? clamp(J.t / Math.max(0.01, J.landDur || 0.25), 0, 0.999) : X.ph === 'hang' ? 0 : clamp(1 - (h.z || 0) / Math.max(1, X.z0), 0, 0.999);
+  let f;
+  if (row !== 'attack1') {
+    const ph = A[row].phase || {}, L = (land ? ph.land : ph.air) || (land ? [3, 4, 5] : [0, 1, 2]);
+    f = Math.min(n - 1, L[Math.floor(k * L.length)] | 0);
+  } else {   // fallback: the swing's wind-up held through the dive, its strike and follow-through on the landing
+    let hit = actHit(body, 'attack1'); if (!(hit >= 1 && hit < n)) hit = n >> 1;
+    f = land ? hit + Math.floor(k * (n - hit)) : Math.floor(k * hit);
+  }
+  let act = row; if (typeof actVariant === 'function' && typeof WTYPE_VARIANT !== 'undefined' && typeof heroWtype === 'function') act = actVariant(A, row, WTYPE_VARIANT[heroWtype(h)]);
+  const r = typeof sheetFrame === 'function' ? sheetFrame(body, act, f) : { act, f };
+  if (!r) return null;
+  if (v.act !== r.act) { v.act = r.act; v.actT = time; }
+  o.act = r.act; o.f = r.f; o.tint = undefined;
+  return o;
+}
+if (typeof sheetPlayerPose === 'function' && !sheetPlayerPose._air) {
+  const pose0 = sheetPlayerPose;
+  // eslint-disable-next-line no-global-assign
+  try { sheetPlayerPose = function (v, body, h) { const o = pose0.apply(this, arguments), e = h || P; if (o && e && e.jump && e.jump.air && !e.dead) { try { airPose(v, body, e, o); } catch (x) { /* keep the renderer's pick */ } } return o; }; sheetPlayerPose._air = true; } catch (e) { /* not writable */ }
 }
 
 /* ---------- Hooks into the renderer's tables (files owned by the graphics / performance teams) ----------

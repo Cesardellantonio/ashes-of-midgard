@@ -10,6 +10,9 @@
    mist / volumetric light, flickering light pools, dust motes, batched glows,
    carved wall caps, bounty-board and Hel's-gate meshes, water / cloud sea,
    data hooks for new maps (m.decor, MAPDEFS.render / .props, manifest kits + LODs).
+   Polish cycle (P2): GFX.onFx / GFX.onFootstep sound hooks, GFX.precompileAll (boot precompile), the time-sliced
+   gated world entry (enterWorld / gloadJob: build, grass, uploads, compiles, light grid spread over frames), readable
+   roads on dark ground (pathLin), visible still cave pools, ultra's 3072 sun map.
    ========================================================= */
 const PXU = 36;                       // sprite pixels per world unit
 const PCOL = { fire: '#ff7a2a', ice: '#9fd8ff', soul: '#c8a8ff', holy: '#fff0b0', arrow: '#d8c8a0', bolt: '#fff6a0', spear: '#e8e0ff', raven: '#b8c8ff', sphere: '#9fd0ff' };
@@ -87,6 +90,8 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), _v3 = new THREE.Ve
    heat = lava heat shimmer; ao = half-res SSAO (aoN taps); vol = ray-marched volumetric sun/moon
    light through the cached static shadow map (volN steps); pools = flickering ground light pools.
    wx = weather / ambient-life particle count multiplier (round 5, see WXS; drawRange only, no rebuild).
+   Ultra's sun map is 3072 (polish: 4096 held 2 x 64 MB colour + 64 MB depth and pushed map_entry past 450 MB GPU; 3072
+   is 1.5x high's resolution for ~45% of that).
    Shadows: the sun's static world shadows are cached (re-rendered only when the view drifts or the
    world changes, see SHADOW); a second zero-intensity light re-renders only the sprite casters.
    Adaptive quality (GFX.auto, default on in a real browser): GFX_STEPS are levels below the base preset (render scale
@@ -96,7 +101,7 @@ const GFX_PRESETS = {
   low:    { pr: 1,   post: false, shadow: 0,    lights: 2, bloomMips: 0, dof: 0, msaa: 0, grass: 0, smallShadow: false, detail: 0, farProps: false, mist: false, heat: false, ao: false, vol: false, pools: false, wx: 0.35 },
   medium: { pr: 1,   post: true,  shadow: 1024, lights: 4, bloomMips: 4, dof: 1, msaa: 2, grass: 1.5, smallShadow: false, detail: 1, farProps: true, mist: true, heat: true, ao: false, vol: false, pools: true, wx: 0.6 },
   high:   { pr: 1.5, post: true,  shadow: 2048, lights: 6, bloomMips: 4, dof: 2, msaa: 2, grass: 3, smallShadow: true,  detail: 2, farProps: true, mist: true, heat: true, ao: true, aoN: 8, vol: true, volN: 10, pools: true, wx: 1 },
-  ultra:  { pr: 2,   post: true,  shadow: 4096, lights: 8, bloomMips: 6, dof: 3, msaa: 4, grass: 7, smallShadow: true,  detail: 2, farProps: true, mist: true, heat: true, ao: true, aoN: 12, vol: true, volN: 16, pools: true, wx: 1.4 },
+  ultra:  { pr: 2,   post: true,  shadow: 3072, lights: 8, bloomMips: 6, dof: 3, msaa: 4, grass: 7, smallShadow: true,  detail: 2, farProps: true, mist: true, heat: true, ao: true, aoN: 12, vol: true, volN: 16, pools: true, wx: 1.4 },
 };
 // Adaptive levels below the base preset. None of them changes a material program (no recompiles): scale / msaa / DOF /
 // bloom only resize post targets, ao / vol pick another post variant (precompiled at map entry), shadow size reallocates
@@ -160,6 +165,39 @@ const GFX = {
   },
 };
 GFX.ladder = gfxLadder(GFX.quality); GFX.preset = gfxEffective(GFX.quality, GFX.ladder[0]);
+/* ---------- Event hooks for sound (polish cycle, design/polish-contract.md P1 <-> P2) ----------
+   GFX.onFx(cb): cb({ kind, x, y, who, el, src }) for
+     - every sheet `fx` cue as its frame shows (src 'cue', kind 'impact' | 'speed' | 'flash' | 'dust', who = the entity;
+       fired whether or not the anime effects are on, for any entity within 12 tiles of the hero);
+     - every one-off VFX flipbook spawn (src 'flip', kind = the flipbook id: 'hit_spark', 'crit_star', 'fire_burst',
+       'ice_shatter', 'lightning_strike', 'lightning_impact', 'holy_column', 'shadow_smoke', 'poison_cloud', 'water_splash',
+       'impact_dust', 'snow_puff', 'levelup', 'job_levelup', 'rune_circle', 'mvp_burst', 'summon_smoke'; who = the followed
+       hero or null; el = 'fire' | 'ice' | 'wind' | 'holy' | 'shadow' | 'poison' | 'water' | null); looping ambient
+       flipbooks (warp portals, embers) do not fire.
+   GFX.onFootstep(cb): cb({ x, y, surface, who, mounted }) on each walk contact of a hero (the footstep-dust cadence);
+     surface from the tile under the feet: 'grass' | 'stone' | 'plank' | 'snow' | 'water' | 'ash' | 'sand'.
+   Both return an unsubscribe function. With no callback registered nothing is evaluated or allocated. */
+const GFXH = { fx: [], step: [] };
+function gfxHookAdd(L, cb) { if (typeof cb !== 'function') return () => {}; L.push(cb); return () => { const i = L.indexOf(cb); if (i >= 0) L.splice(i, 1); }; }
+function gfxHookEmit(L, ev) { const a = L.slice(); for (let i = 0; i < a.length; i++) try { a[i](ev); } catch (e) { console.warn('[gfx] hook', e); } }
+GFX.onFx = cb => gfxHookAdd(GFXH.fx, cb);
+GFX.onFootstep = cb => gfxHookAdd(GFXH.step, cb);
+function gfxFxEmit(kind, x, y, who, el, src) { if (GFXH.fx.length) gfxHookEmit(GFXH.fx, { kind, x, y, who: who || null, el: el || null, src: src || 'flip' }); }
+const GFX_SURF = { 7: 'stone', 8: 'water', 9: 'plank', 10: 'snow', 11: 'stone', 12: 'sand', 13: 'stone' };   // m.surf (SURF in js/data/maps.js)
+const GFX_FLOOR_SURF = { grass: 'grass', flag: 'stone', basalt: 'stone', snow: 'snow', mud: 'grass', dirt: 'sand', cloud: 'stone', ash: 'ash', plank: 'plank' };   // ground detail kind
+function gfxSurfaceAt(x, y) {
+  const m = typeof map !== 'undefined' ? map : null; if (!m || !m.t) return 'grass';
+  const tx = Math.floor(x), ty = Math.floor(y); if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 'grass';
+  const i = ty * m.w + tx;
+  if (typeof T !== 'undefined' && m.t[i] === T.WATER) return 'water';
+  const s = m.surf && GFX_SURF[m.surf[i]]; if (s) return s;
+  if (m._surfF === undefined) { const k = mapKind(m); m._surfF = GFX_FLOOR_SURF[k ? rlookFor(m).floorD || 'flag' : floorDetail(m.d.look && m.d.look.floor)] || 'grass'; }
+  const d = m.deco && m.deco[i];
+  if (d === 5 && m.d.look && m.d.look.cobble) return 'stone';
+  if ((d === 5 || d === 6) && m._surfF !== 'snow' && m._surfF !== 'plank') return 'sand';   // paths: packed dirt / gravel
+  return m._surfF;
+}
+function gfxStepEmit(e, mounted) { if (GFXH.step.length) gfxHookEmit(GFXH.step, { x: e.x, y: e.y, surface: gfxSurfaceAt(e.x, e.y), who: e, mounted: !!mounted }); }
 const PL = [];                        // point-light pool (fixed size per quality: no per-frame recompiles)
 function gfxPixelRatio(Q) { return Math.min(Q.pr, window.devicePixelRatio || 1) * (Q.post ? 1 : Q.scale || 1); }
 function applyQuality() {
@@ -764,7 +802,7 @@ uniform sampler2D uDC; uniform vec3 uCobC;
 #ifdef GD_ASH
 uniform sampler2D uDA; uniform vec3 uAshC;
 #endif`;
-const GD_MAP = `vec2 gSl = vec2(0.0); float gH = 0.5, gWet = 0.0, gPud = 0.0;
+const GD_MAP = `vec2 gSl = vec2(0.0); float gH = 0.5, gWet = 0.0, gPud = 0.0, gPath = 0.0;
 #ifdef USE_MAP
 {
   vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
@@ -797,7 +835,7 @@ const GD_MAP = `vec2 gSl = vec2(0.0); float gH = 0.5, gWet = 0.0, gPud = 0.0;
     vec4 d = texture2D(uDP, wp * uDS.y);
     float e = mk.r + (d.a - gH) * 0.45 + (lowN - 0.5) * 0.25, w = smoothstep(0.45, 0.56, e);
     col *= 1.0 - smoothstep(0.28, 0.46, e) * (1.0 - w) * 0.28;             // trampled, darker rim
-    col = mix(col, uPathC * (0.28 + 1.44 * d.b) * (0.78 + 0.44 * lowN), w); gSl = mix(gSl, (d.rg - 0.5) * 4.0, w); gH = mix(gH, d.a, w);
+    col = mix(col, uPathC * (0.28 + 1.44 * d.b) * (0.78 + 0.44 * lowN) * (1.0 + uWet.z), w); gSl = mix(gSl, (d.rg - 0.5) * 4.0, w); gH = mix(gH, d.a, w); gPath = w;
   }
   #endif
   #ifdef GD_COB
@@ -813,7 +851,7 @@ const GD_MAP = `vec2 gSl = vec2(0.0); float gH = 0.5, gWet = 0.0, gPud = 0.0;
   #endif
   if (uWet.x > 0.001) {   // rain (WXS): darker soaked ground, puddles in the low spots of the detail relief
     gPud = smoothstep(0.46, 0.68, (1.0 - gH) * 0.5 + (1.0 - lowN) * 0.45 + (texture2D(uDB, wp * 0.047 + vec2(0.61, 0.29)).a - 0.5) * 0.7) * uWet.y;
-    gWet = uWet.x; col *= 1.0 - gWet * (0.24 + 0.22 * (1.0 - gH)) - gPud * 0.3;
+    gWet = uWet.x; col *= 1.0 - gWet * (0.24 + 0.22 * (1.0 - gH)) * (1.0 - 0.45 * gPath) - gPud * 0.3;
   }
   diffuseColor.rgb *= col;
 }
@@ -828,6 +866,22 @@ const WETU = { uWet: { value: new THREE.Vector3() }, uWetSky: { value: new THREE
 const GD_NORMAL = `#ifdef GD_NORMAL
 normal = normalize(normal - uNrm * (viewMatrix * vec4(gSl.x, 0.0, gSl.y, 0.0)).xyz);
 #endif`;
+/* Polish (P2): roads must read on dark ground at night and in rain. A painted path darker than a dark outdoor ground
+   (Mirewell: near-black mud on dark moss) vanishes under the night grade, the rain wetting and the mist. On outdoor maps
+   (field / town / sky gens) whose ground is dark (luminance < 0.18), a path darker than the ground is lifted to 1.6x
+   the ground's luminance (its own hue, a little toward a neutral earth), so it reads as a trodden trail. Light grounds
+   (snow, sand) keep their dark paths, as do caves, interiors and dungeons. The shader adds the rest per frame: roads
+   brighten a little at night and in rain (uWet.z) and darken less than the soaked ground around them in rain. */
+const PATH_OUTDOOR = { field: 1, town: 1, sky: 1 };
+function pathLin(m, L, R) {
+  const c = rgbLin(L.path || [150, 130, 100]);
+  if (mapKind(m) || !PATH_OUTDOOR[m.d.gen]) return c;
+  const PO = (R && R.paint) || {}, g1 = rgbLin(PO.g1 || L.g1 || [90, 90, 90]), g2 = rgbLin(PO.g2 || L.g2 || [90, 90, 90]);
+  const Y = q => 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, gy = (Y(g1) + Y(g2)) / 2, py = Y(c);
+  if (gy >= 0.18 || py >= gy) return c;
+  const ty = gy * 1.6; c.multiplyScalar(ty / Math.max(py, 1e-4)).lerp(new THREE.Color(ty * 1.08, ty, ty * 0.86), 0.3);
+  return c;
+}
 function groundDetail(mat, o) {
   const one = new THREE.Vector4(1 / o.base.span, o.path ? 1 / o.path.span : 1, o.cob ? 1 / o.cob.span : 1, o.ash ? 1 / o.ash.span : 1);
   const U = Object.assign({ uDB: { value: o.base.tex }, uDS: { value: one }, uNrm: { value: o.nrm || 1 } }, WETU);
@@ -871,7 +925,7 @@ function* groundMaskSteps(m) {
     if (ashK) { const an = vnoise(tx / 3.3, ty / 3.3, sd + 31) * 0.58 + vnoise(tx / 1.3, ty / 1.3, sd + 32) * 0.42; a = smoothstep(0.6, 0.76, an) * ashK * (1 - Math.min(1, p * 1.6)); }
     D[o] = p * 255; D[o + 1] = c * 255; D[o + 2] = a * 255; D[o + 3] = 255;
     hasP = hasP || p > 0.01; hasC = hasC || c > 0.01; hasA = hasA || a > 0.01;
-    if (x === MW - 1 && (y & 63) === 63) yield;
+    if (x === MW - 1 && (y & 63) === 63) yield 'mask';
   }
   const t = new THREE.DataTexture(D, MW, MH, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return { tex: t, D, MW, MH, R, hasP, hasC, hasA, at(x, z) { const i = (clamp(Math.floor(z * R), 0, MH - 1) * MW + clamp(Math.floor(x * R), 0, MW - 1)) * 4; return [D[i] / 255, D[i + 1] / 255, D[i + 2] / 255]; } };
@@ -898,7 +952,7 @@ function* paintGroundSteps(m, plan) {
       const t = n0 * 0.35 + n1 * 0.45 + n3 * 0.2, gr = (n2 - 0.5) * grain;
       const o = (py * Wp + px) * 4; D[o] = g1[0] + (g2[0] - g1[0]) * t + gr; D[o + 1] = g1[1] + (g2[1] - g1[1]) * t + gr; D[o + 2] = g1[2] + (g2[2] - g1[2]) * t + gr * 0.6; D[o + 3] = 255;
     }
-    if ((py & 127) === 127) yield;
+    if ((py & 127) === 127) yield 'p1';
   } else {   // same noise in world units (32 px per tile space), sampled at TP px per tile
     const qx = new Int32Array(Wp); for (let px = 0; px < Wp; px++) qx[px] = (px / ps) | 0;
     for (let py = 0; py < Hp; py++) {
@@ -907,10 +961,10 @@ function* paintGroundSteps(m, plan) {
         const q = qx[px], t = NZ.a[r0 + ((q >> 5) & 255)] * 0.35 + NZ.a[r1 + ((q >> 3) & 255)] * 0.45 + NZ.a[r3 + ((q >> 1) & 255)] * 0.2, gr = (NZ.b[r2 + (px & 255)] - 0.5) * grain;
         const o = (py * Wp + px) * 4; D[o] = g1[0] + (g2[0] - g1[0]) * t + gr; D[o + 1] = g1[1] + (g2[1] - g1[1]) * t + gr; D[o + 2] = g1[2] + (g2[2] - g1[2]) * t + gr * 0.6; D[o + 3] = 255;
       }
-      if ((py & 127) === 127) yield;
+      if ((py & 127) === 127) yield 'p2';
     }
   }
-  g.putImageData(img, 0, 0); yield;
+  g.putImageData(img, 0, 0); yield 'p3';
   // base colour samples for the grass tufts (linear)
   const BR = 4, base = new Float32Array(w * BR * h * BR * 3), st = TP / BR;
   for (let y = 0; y < h * BR; y++) for (let x = 0; x < w * BR; x++) { const o = (Math.floor((y + 0.5) * st) * Wp + Math.floor((x + 0.5) * st)) * 4, k = (y * w * BR + x) * 3; base[k] = (D[o] / 255) ** 2.2; base[k + 1] = (D[o + 1] / 255) ** 2.2; base[k + 2] = (D[o + 2] / 255) ** 2.2; }
@@ -937,10 +991,10 @@ function* paintGroundSteps(m, plan) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T_[y * w + x] === T.LAVA && (tileOpen(x + 1, y) || tileOpen(x - 1, y) || tileOpen(x, y + 1) || tileOpen(x, y - 1))) { const gr = eg.createRadialGradient((x + 0.5) * 16, (y + 0.5) * 16, 0, (x + 0.5) * 16, (y + 0.5) * 16, 18); gr.addColorStop(0, 'rgba(255,90,20,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); eg.fillStyle = gr; eg.fillRect(x * 16 - 18, y * 16 - 18, 52, 52); }
     m.emisCanvas = ec;
   }
-  yield;
+  yield 'p4';
   // Grass blades & flowers (the 3D tufts carry most of this on medium+)
   if (L.floor === 'grass') {
-    for (let i = 0; i < w * h * 5; i++) { const x = rng() * w, y = rng() * h; if (!tileOpen(x | 0, y | 0) || m.deco[(y | 0) * w + (x | 0)] >= 5) continue; const X = x * TP, Y = y * TP; g.strokeStyle = rng() < 0.5 ? `rgba(40,70,20,.3)` : `rgba(200,230,140,.2)`; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (rng() - 0.5) * 3 * ps, Y - 3 * ps - rng() * 3 * ps); g.stroke(); }
+    for (let i = 0; i < w * h * 5; i++) { if ((i & 8191) === 8191) yield 'blades'; const x = rng() * w, y = rng() * h; if (!tileOpen(x | 0, y | 0) || m.deco[(y | 0) * w + (x | 0)] >= 5) continue; const X = x * TP, Y = y * TP; g.strokeStyle = rng() < 0.5 ? `rgba(40,70,20,.3)` : `rgba(200,230,140,.2)`; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (rng() - 0.5) * 3 * ps, Y - 3 * ps - rng() * 3 * ps); g.stroke(); }
     const FL = ['#ffffff', '#ffe46a', '#ff9ac8', '#c8a0ff', '#ff7a5a'];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!tileOpen(x, y) || m.deco[y * w + x] >= 5 || rng() > L.flowers * 0.6) continue; const col = FL[(rng() * FL.length) | 0], cx = x * TP + rng() * TP, cy = y * TP + rng() * TP;
@@ -955,11 +1009,11 @@ function* paintGroundSteps(m, plan) {
     for (const k of kinds) {
       const c = SC[k], lc = mkCanvas(w, h), lg = lc.getContext('2d'), im = lg.createImageData(w, h);
       for (let i = 0; i < w * h; i++) { const o = i * 4, on = m.surf[i] === k; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = on ? c[3] * (0.85 + 0.15 * NZ.b[i & 65535]) * 255 : 0; }
-      lg.putImageData(im, 0, 0); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(lc, 0, 0, Wp, Hp); g.restore();
+      lg.putImageData(im, 0, 0); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(lc, 0, 0, Wp, Hp); g.restore(); yield 'surf';
       if (k === 7) for (let i = 0; i < w * h; i++) if (m.surf[i] === 7 && rng() < 0.5) { const X = (i % w) * TP, Y = ((i / w) | 0) * TP; g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X + rng() * TP, Y + rng() * TP); g.lineTo(X + rng() * TP, Y + rng() * TP); g.stroke(); }
     }
   }
-  yield;
+  yield 'p5';
   // Scattered decorations (bones are 3D props now)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dc = m.deco[y * w + x]; if (!dc || !tileOpen(x, y)) continue; const X = x * TP + 8 * ps + rng() * 16 * ps, Y = y * TP + 8 * ps + rng() * 16 * ps;
@@ -968,7 +1022,7 @@ function* paintGroundSteps(m, plan) {
     else if (dc === 4) { g.fillStyle = L.floor === 'rock' ? 'rgba(255,120,40,.3)' : 'rgba(110,106,100,.45)'; g.beginPath(); g.ellipse(X, Y, 9 * ps, 5 * ps, 0, 0, 7); g.fill(); }
     else if (dc === 1 && L.floor === 'grass') { g.fillStyle = 'rgba(40,80,24,.4)'; g.beginPath(); g.ellipse(X, Y, 7 * ps, 4 * ps, 0, 0, 7); g.fill(); }
   }
-  yield;
+  yield 'p6';
   // ---- shade layer ----
   const SR = 8, sc = mkCanvas(w * SR, h * SR), sg = sc.getContext('2d');
   sg.fillStyle = 'rgb(128,128,128)'; sg.fillRect(0, 0, sc.width, sc.height);
@@ -980,7 +1034,7 @@ function* paintGroundSteps(m, plan) {
     spot(x + 0.55, y + 0.6, rad, a);
   }
   if (plan) for (const [x, y, r, a] of plan.ao) spot(x, y, r, a);
-  yield;
+  yield 'p7';
   // Dungeon: the solid mass between rooms falls off into darkness away from the lit floor (cycle 9: caves, interiors too)
   if (m.d.gen === 'dungeon' || kind) {
     const df = new Float32Array(w * h).fill(99), q = [];
@@ -1883,11 +1937,14 @@ function grassMat() {
   GRASS.geo = geo;
   return (GRASS.mat = mat);
 }
-function buildGrass(m, dens) {
+function buildGrass(m, dens) { return wbRun(buildGrassSteps(m, dens)); }
+// (polish: a generator, so the entry job / prewarm can spread the tufts of a 96 x 96 field over frames)
+function* buildGrassSteps(m, dens) {
   const L = m.d.look, w = m.w, h = m.h, mk = m.gmask, gb = m.gbase, r = mulberry32(m.d.seed * 7 + 3), CH = 32, chunks = new Map(), mat = grassMat();
   const avoid = [...m.warps.map(wp => [wp.x + 0.5, wp.y + 0.5, 1.4]), ...(m.way ? [[m.way.x, m.way.y, 1.25]] : []), ...m.braziers.map(b => [b.x, b.y, 0.45]), ...(m.propAvoid || [])];
   const fc = Math.min(0.3, (L.flowers || 0) * 0.8), BR = gb.BR, BW = w * BR;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (x === 0 && (y & 7) === 7) yield 'grass';
     const t = m.t[y * w + x]; if (t !== 0 && t !== T.TREE) continue;
     const n = dens * (0.3 + 1.4 * vnoise(x / 4.5, y / 4.5, m.d.seed + 71)) * (t === T.TREE ? 0.5 : 1);
     for (let k = Math.floor(n + r()); k > 0; k--) {
@@ -1909,12 +1966,13 @@ function buildGrass(m, dens) {
     geo.setAttribute('aVar', new THREE.InstancedBufferAttribute(av, 1)); geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(at, 3));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + 0.3, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 1);
     im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; im.matrixAutoUpdate = false; im.updateMatrix();
-    grp.add(im);
+    grp.add(im); yield 'grass';
   }
   return grp;
 }
 function disposeGrass(grp) { for (const o of grp.children) { o.geometry.deleteAttribute('aVar'); o.geometry.deleteAttribute('aTint'); o.geometry.dispose(); o.dispose && o.dispose(); } }
 // Apply the quality preset to a world: grass density, small-prop shadow casting.
+const grassWant = m => !mapKind(m) && (m.d.look.floor || 'grass') === 'grass' ? GFX.preset.grass : 0;
 function worldQuality(grp) {
   const Q = GFX.preset, m = grp.userData.map; if (!m) return;
   const A = m.anim || {}, R = rlookFor(m); if (grp === curWorld) SHADOW.need = true;   // (a prewarmed world: next to nothing to re-shadow)
@@ -1923,7 +1981,7 @@ function worldQuality(grp) {
   if (A.shaftGrp) A.shaftGrp.visible = !(Q.vol && Q.post && R.vol && POST_VOL());
   if (grp.userData.propLod !== undefined && grp.userData.propLod !== lodLow() && grp.userData.rebuildProps) grp.userData.rebuildProps(lodLow());
   const pr = grp.userData.props, mk = mapKind(m); if (pr) for (const o of pr.children) { if (o.userData.small === true || o.userData.small === false) o.castShadow = !o.userData.small || Q.smallShadow; if (o.userData.far) o.visible = Q.farProps; if (mk && o.userData.wall) o.castShadow = false; }
-  const n = !mapKind(m) && (m.d.look.floor || 'grass') === 'grass' ? Q.grass : 0;
+  const n = grassWant(m);
   if (grp.userData.grassN !== n) {
     if (grp.userData.grass) { grp.remove(grp.userData.grass); disposeGrass(grp.userData.grass); grp.userData.grass = null; }
     if (n > 0) { grp.userData.grass = buildGrass(m, n); grp.add(grp.userData.grass); }
@@ -2137,9 +2195,19 @@ function buildWater(m, W, R, hg) {
           c += uPC[i] * la * (pow(rd, 70.0) * 1.8 + pow(rd, 16.0) * 0.2 + 0.05); lsum += uPC[i] * la;
         }
         c += uPAmb * (0.25 + fres * 0.75);
+        // polish (P2): a still pool must read as a surface, not a hole, from every angle: a faint mirror of the rough,
+        // dimly lit cave ceiling (parallax with the view, broken by the ripples), a broad sheen of the light round it,
+        // the torch's wide glow and slow caustic glints where the light falls in. Constant cost, no extra pass.
+        float fs = 0.3 + 0.7 * pow(1.0 - max(dot(N, V), 0.0), 2.0), wd = smoothstep(0.02, 0.16, dep);   // wd: real water, not the noisy shoreline fringe
+        vec2 cq = (vW.xz + Rf.xz / max(Rf.y, 0.25) * 2.6) * 0.19 + slope * 0.8;
+        float cn = texture2D(tNoise, cq).r * 0.65 + texture2D(tNoise, cq * 2.7 + 0.31).g * 0.35;
+        c += (uPAmb * 1.3 + lsum * 0.025) * fs * (0.78 + 0.4 * cn) * mEdge * wd;
+        c += (lsum * fs * 0.06 + uTorchC * 0.04 * pow(max(dot(Rf, normalize(uTorchP - vW)), 0.0), 4.0) * pow(max(0.0, 1.0 - length(uTorchP - vW) / (uTorchC2.x * 1.4)), 2.0)) * wd;
+        { float ca = texture2D(tNoise, p * 1.3 + vec2(uT * 0.02, -uT * 0.014)).r + texture2D(tNoise, p * 1.9 - vec2(uT * 0.017, uT * 0.023)).g;
+          c += lsum * pow(max(0.0, 1.0 - abs(ca - 1.0) * 3.0), 10.0) * 0.1 * wd; }   // thin caustic lines where the light falls in
         float shore = (1.0 - smoothstep(0.04, 0.34, dep)) * mEdge;
         c = mix(c, uPRim * (0.35 + 0.65 * texture2D(tNoise, p * 0.9).g) + lsum * 0.1, shore * 0.55);
-        c += (lsum * 0.5 + uPRim * 0.4) * smoothstep(0.1, 0.0, abs(dep - 0.07)) * mEdge * 0.35;
+        c += (lsum * 0.5 + uPRim * 0.45 + uPAmb * 2.0) * smoothstep(0.1, 0.0, abs(dep - 0.07)) * mEdge * 0.45;   // (polish: a brighter wet meniscus)
         c += (lsum * 0.8 + uPAmb * 2.0) * rip * 0.35;
         #endif
         c = mix(c, uFoam, foam * 0.8);
@@ -2770,7 +2838,7 @@ function wxApply() {
   LT.amb = X.lt.amb; LT.sun = X.lt.sun; LT.lamp = WXS.lamp;
   torch.intensity = Math.max(D.torchI, N.torch * n + Tk.torch * d); torch.distance = n > 0.05 || d > 0.3 ? Math.max(D.torchD, 9) : D.torchD; WXS.torchI = torch.intensity;
   // rain / overcast / night on the other shaders
-  WETU.uWet.value.set(wet, Math.min(1, wet * 1.3), 0); WETU.uWetSky.value.copy(SKY.hor).lerp(SKY.top, 0.5); WETU.uWetSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 1.2);
+  WETU.uWet.value.set(wet, Math.min(1, wet * 1.3), Math.min(0.5, n * 0.4 + rain * 0.2)); WETU.uWetSky.value.copy(SKY.hor).lerp(SKY.top, 0.5); WETU.uWetSunC.value.copy(sun.color).multiplyScalar(sun.intensity * 1.2);   // (polish: z = roads catch the moon / the rain sheen)
   WATERU.uRain.value = rain; WATERU.uGlint.value = clamp(sun.intensity / Math.max(D.sunI, 0.01), 0, 1.3);
   SHAFTU.uFade.value = (1 - 0.85 * g) * (1 - n) * (1 - 0.4 * d);
   MOTEU.uK.value = (1 - 0.75 * n) * (1 - 0.6 * g);
@@ -3419,30 +3487,32 @@ function* buildWorldSteps(m) {
   const lam = (o) => new THREE.MeshPhongMaterial(Object.assign({ specular: spec ? spec[0] : 0x000000, shininess: spec ? spec[1] : 1 }, o));
   const solid = (geo, mat) => { const me = new THREE.Mesh(geo, mat); me.castShadow = true; me.receiveShadow = true; grp.add(me); return me; };
   const plan = (PROPS.man && m.plan) || planProps(m); if (PROPS.man) m.plan = plan; m.propLights = plan.lights; m.propDLights = plan.dlights; m.propAvoid = plan.avoid; m.propItems = plan.items;
-  m.hgtInfo = heightTex(m); A.halos = []; yield;
+  yield 'plan';
+  m.hgtInfo = heightTex(m); A.halos = []; yield 'b1';
   // Ground: painted macro + detail layers (see groundDetail)
   const HG = renderHgt(m); let gg = null;
   if (!big) { gg = new THREE.PlaneGeometry(w, h, w, h); gg.rotateX(-Math.PI / 2); gg.translate(w / 2, 0, h / 2); const pos = gg.attributes.position; for (let i = 0; i < pos.count; i++) pos.setY(i, HG[Math.round(pos.getZ(i)) * W1 + Math.round(pos.getX(i))]); gg.computeVertexNormals(); }
-  yield; const pg = yield* paintGroundSteps(m, plan); yield; const mk = yield* groundMaskSteps(m); m.gbase = pg; m.gmask = mk; yield;
+  yield 'b2'; const pg = yield* paintGroundSteps(m, plan); yield 'b3'; const mk = yield* groundMaskSteps(m); m.gbase = pg; m.gmask = mk; yield 'b4';
   const shadeT = new THREE.CanvasTexture(pg.shade); shadeT.flipY = false; shadeT.generateMipmaps = false; shadeT.minFilter = THREE.LinearFilter; pg.shade = null;
   // low: the painted macro layer at half resolution (1024 instead of 2048 px on a 64-tile map: 5 MB instead of 21 MB
   // with mips); medium and up keep the full 32 px per tile
   let macro = pg.macro; if (GFX.quality === 'low' && macro.width >= 512) { const hc = mkCanvas(macro.width >> 1, macro.height >> 1), hg = hc.getContext('2d'); hg.imageSmoothingQuality = 'high'; hg.drawImage(macro, 0, 0, hc.width, hc.height); macro = hc; }
   const gmat = lam({ map: canvasTex(macro, { aniso: GFX.quality !== 'low' }) }); pg.macro = null;
   const baseK = kind ? R.floorD || 'flag' : floorDetail(L.floor);
+  for (const dk of [baseK, mk.hasP && 'dirt', mk.hasC && 'cobble', mk.hasA && 'ash']) if (dk && !DETAIL[dk]) { detailTex(dk); yield 'detail'; }   // (polish: one generated detail texture per slice)
   groundDetail(gmat, {
     base: detailTex(baseK), mask: mk.tex, shade: shadeT, mapInv: new THREE.Vector2(1 / w, 1 / h), nrm: kind ? R.floorN || 1 : baseK === 'flag' ? 1.25 : 1, cave: kind === 'cave',
-    path: mk.hasP ? detailTex('dirt') : null, pathC: rgbLin(L.path || [150, 130, 100]),
-    cob: mk.hasC ? detailTex('cobble') : null, cobC: rgbLin(L.path || [176, 164, 140]).multiplyScalar(1.12),
+    path: mk.hasP ? detailTex('dirt') : null, pathC: pathLin(m, L, R),
+    cob: mk.hasC ? detailTex('cobble') : null, cobC: L.path ? pathLin(m, L, R).multiplyScalar(1.12) : rgbLin([176, 164, 140]).multiplyScalar(1.12),
     ash: mk.hasA ? detailTex('ash') : null, ashC: rgbLin(L.ash || [130, 128, 120]),
   });
-  yield;
+  yield 'b5';
   if (m.emisCanvas) { gmat.emissiveMap = canvasTex(m.emisCanvas); gmat.emissive = new THREE.Color(1.5, 0.62, 0.25); A.groundEmis = gmat; m.emisCanvas = null; }
   if (!big) { const ground = new THREE.Mesh(gg, gmat); ground.receiveShadow = true; grp.add(ground); grp.userData.ground = ground; grp.userData.grounds = [ground]; }
   else { const gs = groundSectors(m, HG, gmat); for (const g of gs) grp.add(g); grp.userData.ground = gs[0]; grp.userData.grounds = gs; }   // cycle 9: sector meshes
-  yield;
+  yield 'b6';
   if (!L.lava && !kind) { const sk = buildSkirt(m, skirtTex(m), spec); groundDetail(sk.material, { base: detailTex(baseK) }); grp.add(sk); }   // (interiors / caves: darkness beyond the walls)
-  yield;
+  yield 'b7';
   const GB = glowBatch(TEX.glow), FB = glowBatch(TEX.flame); A.glowB = GB; A.flameB = FB;
   const glowSprite = (col, op, sx, sy) => GB.add(col, op, sx, sy);
   const flameSprite = (r, g, b) => FB.add(new THREE.Color(r, g, b), 1, 1, 1);
@@ -3500,7 +3570,7 @@ function* buildWorldSteps(m) {
       const warm = l.c.r >= l.c.b, fl = flameSprite(warm ? fc[0] : 1.2 + l.lin.r, warm ? fc[1] : 1.2 + l.lin.g * 1.6, warm ? fc[2] : 0.8 + l.lin.b * 2); fl.position.set(l.x, y + fs[1] * 0.38, l.y); fl.scale.set(fs[0], fs[1], 1); A.flames.push({ s: fl, sx: fs[0], sy: fs[1] });
     }
   }
-  yield;
+  yield 'b8';
   // Doors and cave mouths (warps with `door`)
   buildDoors(m, R, grp, A, GB, lam, plan);
   // Bounty boards (quest objects): a 3D notice board replaces the 2D overlay placeholder (model via props,
@@ -3510,7 +3580,7 @@ function* buildWorldSteps(m) {
   // Flickering ground light pools and drifting dust motes
   A.pools = buildPools(m, plan, R); if (A.pools) grp.add(A.pools);
   if (R.motes) { A.motes = buildMotes(R.motes); grp.add(A.motes); }
-  yield;
+  yield 'b9';
   // Anvil
   const metal = lam({ color: linCol(0x3a3430), specular: 0x333333, shininess: 30 });
   for (const o of m.objs) if (o.kind === 'anvil') { const g = new THREE.Group(); const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.3), metal); b1.position.y = 0.2; const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.36), lam({ color: linCol(0x5a5654), specular: 0x444444, shininess: 40 })); b2.position.y = 0.5; b1.castShadow = b2.castShadow = true; g.add(b1, b2); g.position.set(o.x, groundHm(m, o.x, o.y), o.y); grp.add(g); }
@@ -3524,7 +3594,7 @@ function* buildWorldSteps(m) {
     if (hasT(T.WATER)) { A.water = buildWater(m, R.water || {}, R, m.hgtInfo); grp.add(A.water); }
     if (hasT(T.VOID)) { A.void = buildVoid(m, R.void || {}, R); grp.add(A.void); }
   } catch (e) { console.warn('[gfx] water / void', e); }
-  yield;
+  yield 'b10';
   // Heart of Yggdrasil
   if (m.heart) {
     const hx = m.heart.x, hz = m.heart.y, gh = groundHm(m, hx, hz), rootM = lam({ color: linCol(0x3a2618) });
@@ -3539,11 +3609,11 @@ function* buildWorldSteps(m) {
     if (own === 'interior') buildInteriorWalls(m, R, grp, A, plan);
     else if (own === 'rock' && m.t.some(t => t === T.WALL)) { const C = kind === 'cave' ? Object.assign({ knee: 0.2 }, caveCfg(m)) : { wet: 0.12 }, rk = buildCaveRock(m, kind === 'cave' ? CAVE_ROCK[C.rock] : annexRock(m), C); if (rk) { grp.add(rk); A.rock = rk; } }
   } catch (e) { console.warn('[gfx] walls / rock', e); }
-  yield;
+  yield 'b11';
   // Volumetric-looking light shafts (additive crossed planes along the sun direction; big maps: more of them)
   if (R.shafts) { const sg = new THREE.Group(); grp.add(sg); A.shafts = buildShafts(m, big ? Object.assign({}, R, { shafts: Object.assign({}, R.shafts, { n: Math.round(R.shafts.n * w * h / 4096) }) }) : R, sg); A.shaftGrp = sg; }
   GB.build(grp); FB.build(grp);
-  yield;
+  yield 'b12';
   // 3D props: instanced from the glTF templates once loaded (cached => immediate on revisits)
   const props = new THREE.Group(); grp.add(props); grp.userData.props = props; grp.userData.map = m;
   const sec = grp.userData.sec = big ? (() => { const G = sectorGrid(m), box = []; for (let i = 0; i < G.nx * G.nz; i++) box.push(new THREE.Box3()); return { G, box, meshes: [], view: -1, changes: 0 }; })() : null;
@@ -3645,6 +3715,8 @@ function freeWorld(m) {
 }
 const GLOAD = {
   pending: false, defer: false, t0: 0, frames: 0, progs: null, uploaded: false, check: false, el: null, maxMs: 2000,
+  job: null, sliceMs: 6, jobMaxMs: 30000, jobMaxFrames: 1200,   // polish: the time-sliced entry build (enterWorld / gloadJob); the caps only
+  // guard against a stuck job (wall time includes the GPU's own compile / upload work, which the 6 ms of JS per frame does not see)
   ext: renderer.extensions.get('KHR_parallel_shader_compile'),
   gate: window.AOM_GFX_GATE !== undefined ? !!window.AOM_GFX_GATE : !GFX_ENV.headless,
   stats: { last: null, freed: [] },
@@ -3695,7 +3767,13 @@ function gloadCheck() {
 // Called by gfxPresent before drawing: false = keep the world hidden this frame (still loading).
 function gloadReady() {
   if (!GLOAD.pending) { if (GLOAD.check) gloadCheck(); return true; }
-  if (GLOAD.defer) { if (GLOAD.frames++ === 0) return false; GLOAD.defer = false; enterWorldNow(true); return !GLOAD.pending; }   // build frame; uploads next frame
+  if (GLOAD.defer) {   // the fade is painted first (frame 0), then the entry job runs in slices, then the world enters
+    if (GLOAD.frames++ === 0) return false;
+    if (gloadJob()) return false;
+    const J = GLOAD.job; GLOAD.defer = false; GLOAD.job = null; enterWorldNow(true);
+    if (J && GLOAD.stats.last) GLOAD.stats.last.job = { ms: Math.round(performance.now() - J.t0), frames: J.frames, steps: J.steps, workMs: Math.round(J.work), maxStepMs: +J.maxStep.toFixed(1), done: !J.phase };
+    return !GLOAD.pending;
+  }
   if (!GLOAD.uploaded) { GLOAD.uploaded = true; gloadUpload(); return false; }
   GLOAD.frames++;
   const gl = renderer.getContext(), ext = GLOAD.ext, el = performance.now() - GLOAD.t0;
@@ -3800,44 +3878,56 @@ function wpreSlice(dl) {
   if (WPRE.m === m) wpreKick();
 }
 // one unit of prewarm work; false = finished (or stopped)
-function wpreStep(m) {
-  if (m === map) { wpreStop('entered'); return false; }   // entered first: the entry finished the build, real frames draw it
-  if (WPRE.phase === 'build') {
-    if (m.world && !m._bw) { WPRE.phase = 'grass'; return true; }   // finished elsewhere (an early entry)
-    const r = WPRE.it.next(); if (!r.done) return true;
-    m._bw = null; WPRE.it = null; WPRE.phase = 'grass';
-    const i = WORLD_LRU.indexOf(m); if (i < 0) { const c = WORLD_LRU.indexOf(map); WORLD_LRU.splice(c >= 0 ? c : WORLD_LRU.length, 0, m); WPRE.unentered.add(m); }
+function wpreStep(m, J) {
+  J = J || WPRE; const own = J === WPRE;
+  if (own && m === map) { wpreStop('entered'); return false; }   // entered first: the entry finished the build, real frames draw it
+  if (J.phase === 'build') {
+    if (m.world && !m._bw) { J.phase = 'grass'; return true; }   // finished elsewhere (an early entry)
+    const r = J.it.next(); if (!r.done) return true;
+    m._bw = null; J.it = null; J.phase = 'grass';
+    const i = own ? WORLD_LRU.indexOf(m) : 0; if (i < 0) { const c = WORLD_LRU.indexOf(map); WORLD_LRU.splice(c >= 0 ? c : WORLD_LRU.length, 0, m); J.unentered.add(m); }
     return true;
   }
-  const grp = m.world; if (!grp || grp.userData.dead) { wpreStop('freed'); return false; }
-  if (WPRE.phase === 'grass') { worldQuality(grp); grp.updateMatrixWorld(true); WPRE.phase = 'tex'; WPRE.list = null; return true; }
-  if (WPRE.phase === 'tex') {
-    if (!WPRE.list) { WPRE.list = [...worldRefs(grp).tex].filter(t => t.image || t.isDataTexture); if (m.hgtInfo && m.hgtInfo.tex) WPRE.list.push(m.hgtInfo.tex); WPRE.k = 0; }
-    if (WPRE.k < WPRE.list.length) { try { renderer.initTexture(WPRE.list[WPRE.k]); } catch (e) { /* an image still loading: uploads on first draw */ } WPRE.k++; return true; }
-    WPRE.phase = 'draw'; WPRE.list = null; return true;
+  const grp = m.world; if (!grp || grp.userData.dead) { if (own) wpreStop('freed'); else J.phase = ''; return false; }
+  if (J.phase === 'grass') {   // (polish: the tufts in slices, then worldQuality finds them built)
+    const n = grassWant(m);
+    if (grp.userData.grassN !== n && n > 0) {
+      if (!J.git || J.gn !== n) { J.git = buildGrassSteps(m, n); J.gn = n; }
+      const r = J.git.next(); if (!r.done) return true;
+      if (grp.userData.grass) { grp.remove(grp.userData.grass); disposeGrass(grp.userData.grass); }
+      grp.userData.grass = r.value; grp.add(r.value); grp.userData.grassN = n; J.git = null;
+    }
+    worldQuality(grp); grp.updateMatrixWorld(true); J.phase = 'tex'; J.list = null; return true;
   }
-  if (WPRE.phase === 'draw') {
-    if (!WPRE.list) { WPRE.list = wpreBatches(grp); WPRE.k = 0; }
-    if (WPRE.k < WPRE.list.length) { wpreDraw(grp, WPRE.list[WPRE.k++]); return true; }
-    WPRE.phase = 'post'; return true;
+  if (J.phase === 'tex') {
+    if (!J.list) { J.list = [...worldRefs(grp).tex].filter(t => t.image || t.isDataTexture); if (m.hgtInfo && m.hgtInfo.tex) J.list.push(m.hgtInfo.tex); J.k = 0; }
+    if (J.k < J.list.length) { try { renderer.initTexture(J.list[J.k]); } catch (e) { /* an image still loading: uploads on first draw */ } J.k++; return true; }
+    J.phase = 'draw'; J.list = null; return true;
   }
-  if (WPRE.phase === 'post') {   // this look's post variants (POST.precompile reads RL / GFX.world: the destination's for a moment)
+  if (J.phase === 'draw') {
+    if (!J.list) { J.list = wpreBatches(grp); J.k = 0; }
+    if (J.k < J.list.length) { wpreDraw(grp, J.list[J.k++]); return true; }
+    J.phase = 'post'; return true;
+  }
+  if (J.phase === 'post') {   // this look's post variants (POST.precompile reads RL / GFX.world: the destination's for a moment)
     const rl = RL, gw = GFX.world;
     try { RL = rlookFor(m); GFX.world = { hgt: m.hgtInfo || null, shadow: SHADOW }; if (POST.precompile) POST.precompile(); } finally { RL = rl; GFX.world = gw; }
-    WPRE.phase = 'wx'; return true;
+    J.phase = 'wx'; return true;
   }
-  if (WPRE.phase === 'wx') {   // its weather particle layers (made once per kind, kept): made and drawn once now
+  if (J.phase === 'wx') {   // its weather particle layers (made once per kind, kept): made and drawn once now
     const L = [...wxPlan(m, rlookFor(m)).kinds].map(k => wxLayer(k)).filter(l => l && !l.pw); for (const l of L) l.pw = true;
     if (L.length) wpreDraw(grp, L.map(l => l.mesh), true);
-    WPRE.phase = 'light'; return true;
+    J.phase = 'light'; return true;
   }
-  if (WPRE.phase === 'light') {   // the sprite light grid for the destination's own sun (buildLightGrid adopts it on entry)
+  if (J.phase === 'light') {   // the sprite light grid for the destination's own sun (buildLightGrid adopts it on entry)
     const R = rlookFor(m), d = R.sunDir || [0, 1, 0], sd = new THREE.Vector3(d[0], d[1], d[2]).normalize();
-    m._lt = lightGridFor(m, R, sd);
+    if (!J.lit) J.lit = lightGridSteps(m, R, sd);
+    const lr = J.lit.next(); if (!lr.done) return true;
+    m._lt = lr.value; J.lit = null;
     if (typeof SHEETS !== 'undefined' && SHEETS.prewarm) try { SHEETS.prewarm(m.id); } catch (e) { /* best effort */ }
     grp.userData.pw = 'done';
-    WPRE.log.push({ id: m.id, how: 'done', ms: Math.round(performance.now() - WPRE.t0), workMs: Math.round(WPRE.work), slices: WPRE.slices, maxSliceMs: +WPRE.maxSlice.toFixed(1), maxStep: WPRE.maxStep });
-    WPRE.m = null; WPRE.it = null; WPRE.phase = ''; WPRE.list = null;
+    if (own) WPRE.log.push({ id: m.id, how: 'done', ms: Math.round(performance.now() - WPRE.t0), workMs: Math.round(WPRE.work), slices: WPRE.slices, maxSliceMs: +WPRE.maxSlice.toFixed(1), maxStep: WPRE.maxStep });
+    J.m = null; J.it = null; J.phase = ''; J.list = null;
     return false;
   }
   return false;
@@ -3857,27 +3947,30 @@ function wpreBatches(grp) {
 }
 // draw `objs` once into a 1 x 1 target: the scene's lights and fog (the programs the real frame will use), shadow
 // maps untouched, the renderer's frame counters restored
-function wpreDraw(grp, objs, force) {
+// (polish: grp may be null = objects already in the scene; shadow: run the shadow pass even when forcing visibility;
+// force also shows hidden ancestors for the draw: the boot precompile draws hidden x-ray / batch meshes)
+function wpreDraw(grp, objs, force, shadow) {
   if (!WPRE.rt) { WPRE.rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true }); WPRE.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400); WPRE.cam.layers.set(31); }
-  const rt = WPRE.rt, enc = POST.on && POST.scene ? POST.scene.texture.encoding : renderer.outputEncoding;
+  const rt = WPRE.rt, enc = POST.on ? (POST.scene ? POST.scene.texture.encoding : THREE.LinearEncoding) : renderer.outputEncoding;   // (post: the linear HDR scene target)
   if (rt.texture.encoding !== enc) { rt.texture.encoding = enc; rt.dispose(); }
   const lights = []; for (const o of scene.children) if (o.isLight && !o.layers.test(WPRE.cam.layers)) { o.layers.enable(31); lights.push(o); }
-  const fc = [], vis = []; for (const o of objs) { o.layers.enable(31); fc.push(o.frustumCulled); o.frustumCulled = false; vis.push(o.visible); if (force) o.visible = true; }
-  const inScene = grp.parent === scene; if (!inScene) scene.add(grp);
+  const fc = [], vis = [], anc = []; for (const o of objs) { o.layers.enable(31); fc.push(o.frustumCulled); o.frustumCulled = false; vis.push(o.visible); if (force) { o.visible = true; for (let q = o.parent; q && q !== scene; q = q.parent) if (!q.visible) { q.visible = true; anc.push(q); } } }
+  const inScene = !grp || grp.parent === scene; if (!inScene) scene.add(grp);
+  const mm = (grp && grp.userData.map) || (typeof map !== 'undefined' && map) || { w: 64, h: 64 };
   let shp = false, smap = null; const snu = sun.shadow.needsUpdate, sm = renderer.shadowMap, au = sm.autoUpdate, nu = sm.needsUpdate, I = renderer.info.render, ic = [I.calls, I.triangles, I.points, I.lines], ar = renderer.info.autoReset, prevRT = renderer.getRenderTarget();
-  WPRE.cam.position.set(grp.userData.map.w / 2, 30, grp.userData.map.h / 2 + 30); WPRE.cam.lookAt(grp.userData.map.w / 2, 0, grp.userData.map.h / 2); WPRE.cam.updateMatrixWorld();
+  WPRE.cam.position.set(mm.w / 2, 30, mm.h / 2 + 30); WPRE.cam.lookAt(mm.w / 2, 0, mm.h / 2); WPRE.cam.updateMatrixWorld();
   try {
     sm.autoUpdate = false; sm.needsUpdate = false; renderer.info.autoReset = false;
     // with the batch's casters, the shadow pass runs too (its depth programs: wind / alpha-tested casters), into a 1-px
     // stand-in for the sun's map (the shadow camera, the real map and the static cache are untouched)
-    shp = !force && sm.enabled && sun.castShadow && !!sun.shadow.map && objs.some(o => o.castShadow);
+    shp = (shadow || !force) && sm.enabled && sun.castShadow && !!sun.shadow.map && objs.some(o => o.castShadow);
     if (shp) { if (!WPRE.srt) WPRE.srt = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat }); smap = sun.shadow.map; sun.shadow.map = WPRE.srt; sun.shadow.needsUpdate = true; sm.needsUpdate = true; WPRE.drawing = true; }
     renderer.setRenderTarget(rt); POST.raw(scene, WPRE.cam);
   } finally {
     WPRE.drawing = false; if (smap) sun.shadow.map = smap; if (shp) sun.shadow.needsUpdate = snu;
     renderer.setRenderTarget(prevRT); sm.autoUpdate = au; sm.needsUpdate = nu; renderer.info.autoReset = ar; [I.calls, I.triangles, I.points, I.lines] = ic;
     if (!inScene) scene.remove(grp);
-    objs.forEach((o, i) => { o.layers.disable(31); o.frustumCulled = fc[i]; o.visible = vis[i]; });
+    objs.forEach((o, i) => { o.layers.disable(31); o.frustumCulled = fc[i]; o.visible = vis[i]; }); for (const q of anc) q.visible = false;
     for (const o of lights) o.layers.disable(31);
   }
 }
@@ -3907,6 +4000,129 @@ function wpreAuto() {
 }
 setInterval(() => { try { wpreAuto(); } catch (e) { /* never break the game loop for a prefetch */ } }, 300);
 
+/* ---------- Boot precompile (polish cycle P2): GFX.precompileAll(progress) -> Promise<info> ----------
+   Everything that used to compile (or be painted) on first use, done offscreen at boot behind the loading screen, in
+   slices of <= PCA.sliceMs between frames (setTimeout), reporting progress 0..1 to every progress callback:
+     vfx      the VFX atlas, quad batches and flipbook batches (VFX.warm);
+     detail   every ground detail texture (CPU generation only; uploaded on first use);
+     batches  a hero batch (allies' colour / x-ray / sun-shadow materials) and every weather particle kind;
+     scene    every object of the scene, hidden ones too (x-ray, batches, weather), drawn once into a 1 x 1 target with
+              the sun's shadow pass (sprite, x-ray, batch and depth programs);
+     post     the post-processing variants of every map's look (mist / height fog / heat / AO / volumetrics);
+     worlds   one cave and one interior are built offscreen, compiled and freed again (cave rock, still water,
+              interior walls, kit props); then the current map's first field neighbour starts prewarming in idle time
+              (GFX.prewarm: built, uploaded and compiled behind the title, kept while the world budget allows).
+   Call it once; later calls return the same promise (and add their progress callback, called with the fraction done).
+   In a real browser the game calls it itself at 'load' when nothing else did (headless harnesses only on request, or
+   with window.AOM_GFX_PRECOMPILE = true; false: never automatically). GFX.precompileInfo: timings and per-task ms. */
+const PCA = { promise: null, cbs: [], p: 0, info: null, sliceMs: 10 };
+function pcaWorldIds() {
+  const ids = Object.keys(MAPDEFS), pick = gen => { let best = null, ba = 1e9; for (const id of ids) { const d = MAPDEFS[id]; if (d.gen !== gen || d.deep) continue; const a = (d.w || 99) * (d.h || 99); if (a < ba) { ba = a; best = id; } } return best; };
+  const cur = typeof map !== 'undefined' && map ? map : null, near = [];
+  if (cur && cur.warps) for (const wp of cur.warps) if (wp.to && MAPDEFS[wp.to] && wp.to !== cur.id && !wp.door && near.indexOf(wp.to) < 0) near.push(wp.to);
+  near.sort((a, b) => (MAPDEFS[b].gen === 'field') - (MAPDEFS[a].gen === 'field'));   // (fields first: the usual first trip)
+  return { near, probe: [pick('cave'), pick('interior')].filter(Boolean) };
+}
+function pcaTasks(o) {
+  const T = [], W = o.worlds || pcaWorldIds();
+  // programs are keyed on the frame's state (output encoding of the post target, scene fog, lights): compile in the real
+  // one, after the boot world has been entered and drawn (the title screen), at most 15 s
+  T.push({ name: 'ready', w: 0.2, *run() { const t0 = performance.now(); while (!(curWorld && !GLOAD.pending && scene.fog && (typeof POST === 'undefined' || !POST.on || POST.scene)) && performance.now() - t0 < 15000) yield 'wait'; } });
+  T.push({ name: 'vfx', w: 2, *run() { if (typeof VFX !== 'undefined' && VFX.warm) VFX.warm(); } });
+  T.push({ name: 'detail', w: 3, *run() { const K = Object.keys(DETAIL_KINDS); for (let i = 0; i < K.length; i++) { detailTex(K[i]); yield (i + 1) / K.length; } } });
+  T.push({ name: 'batches', w: 1, *run() {
+    if (typeof hbNew === 'function' && typeof HBS !== 'undefined' && !HBS.length) { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; if (typeof sprTexEnc === 'function') sprTexEnc(t); hbNew(t); }
+    for (const k in WX_KINDS) wxLayer(k);
+  } });
+  // sprite layer programs (colour / sun caster / x-ray, plain and hair, RGBA and indexed-palette sheets): the hero's and the
+  // monsters' sheets arrive after the title, so their first frames used to compile these
+  T.push({ name: 'sprites', w: 2, *run() {
+    if (typeof fxSpriteMat !== 'function' || typeof makeCaster !== 'function') return;
+    const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); tex.needsUpdate = true; if (typeof sprTexEnc === 'function') sprTexEnc(tex);
+    const palT = new THREE.DataTexture(new Uint8Array(1024), 256, 1, THREE.RGBAFormat); palT.needsUpdate = true;
+    const geo = new THREE.PlaneGeometry(1, 1), out = [];
+    for (const rec of [null, { pal: { tex: palT } }]) for (const hair of [false, true]) {
+      const mat = fxSpriteMat(tex, hair, rec), mesh = new THREE.Mesh(geo, mat); scene.add(mesh); out.push(mesh);
+      const c = makeCaster(geo, tex, rec); if (hair) hairClipPatch(c.customDepthMaterial, mat.userData.u.uClip); out.push(c);
+      const xm = sprPalMat(spriteMat(tex, { color: 0x4a70d0, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }), rec);
+      xm.onBeforeCompile = XRAY_OBC; xm.userData.obc = true; xm.userData.pullU = { value: 0 }; if (hair) { hairClipPatch(xm, mat.userData.u.uClip); xm.onBeforeCompile = HAIRXRAY_OBC; }
+      const x = new THREE.Mesh(geo, xm); x.renderOrder = 5; scene.add(x); out.push(x);
+    }
+    try { wpreDraw(null, out, true, true); } finally { for (const o of out) scene.remove(o); }   // (materials stay alive: their programs stay cached)
+  } });
+  T.push({ name: 'scene', w: 3, *run() {
+    const rt0 = renderer.getRenderTarget();
+    try { renderer.setRenderTarget(typeof POST !== 'undefined' && POST.on && POST.scene ? POST.scene : null); renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt0); }
+    yield 0.2;
+    const own = new Set(); if (curWorld) curWorld.traverse(o => own.add(o));   // (the shown world: its own frames compiled it)
+    const L = []; scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !own.has(o)) L.push(o); });
+    for (let i = 0; i < L.length; i += 16) {
+      const B = L.slice(i, i + 16);
+      try { wpreDraw(null, B, true, true); } catch (e) { for (const o of B) try { wpreDraw(null, [o], true, true); } catch (e2) { /* not drawable while hidden (no image yet): compiled when shown */ } }
+      yield 0.2 + 0.8 * Math.min(1, (i + 16) / L.length);
+    }
+  } });
+  T.push({ name: 'post', w: 2, *run() {
+    if (typeof POST === 'undefined' || !POST.precompile || !POST.on) return;
+    const ids = Object.keys(MAPDEFS), seen = new Set(), had = new Set(Object.keys(RLOOK_GEN)), rl = RL, gw = GFX.world;
+    try {
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i], d = MAPDEFS[id]; if (d.deep) continue; let R;
+        try { R = rlookFor(mapCache[id] || { id, d, w: d.w, h: d.h, t: null }); } catch (e) { continue; }
+        const k = [!!R.vol, !!R.mist, !!R.hfog, !!R.heat, R.ao !== 0].join(); if (seen.has(k)) continue; seen.add(k);
+        RL = R; GFX.world = { hgt: (gw && gw.hgt) || null, shadow: SHADOW }; POST.precompile(); RL = rl; GFX.world = gw;
+        yield i / ids.length;
+      }
+    } finally { RL = rl; GFX.world = gw; for (const k of Object.keys(RLOOK_GEN)) if (!had.has(k) && !(mapCache[k] && mapCache[k].world)) delete RLOOK_GEN[k]; }   // (looks of maps not generated yet: recomputed from the real map later)
+  } });
+  // the current map's first warp neighbour: prewarmed in idle time from here on (GFX.prewarm; the promise does not wait)
+  if (W.near.length) T.push({ name: 'near', w: 0.1, *run() { if (GFX.prewarmOn !== false && typeof GFX.prewarm === 'function') GFX.prewarm(W.near[0]); } });
+  for (const id of W.probe) T.push({ name: 'probe:' + id, w: 3, *run() {
+    const had = !!mapCache[id], m = genMap(id); if (!m || m === map || m.world) return;
+    const J = { m, it: buildWorldSteps(m), phase: 'build', list: null, k: 0, unentered: new Set() }; m._bw = J.it;
+    try {
+      while (J.phase === 'build') { wpreStep(m, J); yield 0.4; }
+      const w0 = performance.now(); while (m.world && m.world.userData.propLod === undefined && !m.world.userData.legacy && performance.now() - w0 < 5000) yield 'wait';   // its kit models
+      while (J.phase && J.phase !== 'light') { wpreStep(m, J); yield 0.8; }
+    } finally {
+      m._bw = null; if (m !== map && WORLD_LRU.indexOf(m) < 0) freeWorld(m);
+      if (!had && mapCache[id] === m && m !== map) { delete mapCache[id]; delete RLOOK_GEN[id]; }
+    }
+  } });
+  return T;
+}
+GFX.precompileAll = (progress, opts) => {
+  if (typeof progress === 'function') { PCA.cbs.push(progress); try { progress(PCA.p); } catch (e) { /* caller's */ } }
+  if (PCA.promise) return PCA.promise;
+  PCA.log = [];
+  PCA.promise = new Promise(res => {
+    const t0 = performance.now(), p0 = (renderer.info.programs || []).length, tasks = pcaTasks(opts || {}), W = tasks.reduce((s, t) => s + t.w, 0) || 1;
+    let ti = 0, done = 0, it = null, steps = 0, maxStep = 0, slices = 0;
+    const report = p => { PCA.p = p; for (const f of PCA.cbs) try { f(p); } catch (e) { /* caller's */ } };
+    const tick = () => {
+      const a = performance.now(); let wait = false; slices++;
+      while (ti < tasks.length && !wait && performance.now() - a < PCA.sliceMs) {
+        const T = tasks[ti];
+        try {
+          if (!it) { it = T.run(); T.t0 = performance.now(); }
+          const b = performance.now(), r = it.next(), d = performance.now() - b; steps++; if (d > maxStep) maxStep = d;
+          if (r.done) { PCA.log.push({ task: T.name, ms: Math.round(performance.now() - T.t0) }); done += T.w; ti++; it = null; report(done / W); }
+          else if (r.value === 'wait') wait = true;
+          else if (typeof r.value === 'number') report((done + T.w * clamp(r.value, 0, 1)) / W);
+        } catch (e) { console.warn('[gfx] precompile', T.name, e); PCA.log.push({ task: T.name, error: String(e && e.message || e) }); done += T.w; ti++; it = null; }
+      }
+      if (ti < tasks.length) { setTimeout(tick, wait ? 25 : 0); return; }
+      PCA.info = GFX.precompileInfo = { ms: Math.round(performance.now() - t0), programs: (renderer.info.programs || []).length - p0, steps, slices, maxStepMs: +maxStep.toFixed(1), log: PCA.log };
+      report(1); res(PCA.info);
+    };
+    setTimeout(tick, 0);
+  });
+  return PCA.promise;
+};
+// (automatic only in a real browser: harnesses keep their deterministic boot and call it themselves when they want it;
+// window.AOM_GFX_PRECOMPILE = true forces it, false prevents it)
+addEventListener('load', () => setTimeout(() => { const f = window.AOM_GFX_PRECOMPILE; if (!PCA.promise && f !== false && (f === true || !GFX_ENV.headless) && typeof map !== 'undefined' && map) GFX.precompileAll(); }, 0));
+
 /* ---------- Per-map look: lights, sky, fog, exposure ---------- */
 const LSRC = [];                      // static light sources of the current map (for the point-light pool)
 function applyLook() {
@@ -3927,14 +4143,33 @@ function applyLook() {
 }
 // With the loading gate, a world that must be built is built one frame later, behind the already painted fade
 // (gloadReady): the warp shows black at once instead of freezing on the old map while the new one is built.
+// Polish (P2): behind the fade the world is not built in one frame any more. A gated entry of a world that is not ready
+// (not built, or built but not yet uploaded / compiled) runs the prewarm pipeline (wpreStep: build steps, grass, texture
+// uploads, the program-compiling draws, post variants, weather layers, light grid) as a job, at most GLOAD.sliceMs of
+// it per frame, taking over a prewarm of the same map part-way; then enterWorldNow finds everything done. Without the
+// gate (harness screenshots, AOM_GFX_GATE=false) the build stays synchronous, as before.
 function enterWorld() {
-  if (GLOAD.gate && !map.world) {
+  if (GLOAD.gate && !wpreDone(map)) {
     if (curWorld) { scene.remove(curWorld); curWorld = null; }
+    const m = map, J = GLOAD.job = { m, it: null, phase: 'build', list: null, k: 0, t0: performance.now(), steps: 0, maxStep: 0, frames: 0, work: 0, unentered: WPRE.unentered };
+    if (WPRE.m === m) { Object.assign(J, { it: WPRE.it, phase: WPRE.phase, list: WPRE.list, k: WPRE.k }); wpreStop('entered'); }
+    else if (m.world && !m._bw) J.phase = 'grass';
+    else { J.it = m._bw || buildWorldSteps(m); m._bw = J.it; }
     Object.assign(GLOAD, { pending: true, defer: true, t0: performance.now(), frames: 0, uploaded: false });
     gloadFade(true); AUTO.reset(2000); clearVis();
     return;
   }
   enterWorldNow();
+}
+// one frame of the gated entry job (gloadReady); true = more to do
+function gloadJob() {
+  const J = GLOAD.job; if (!J || J.m !== map || !J.phase) return false;
+  const t0 = performance.now();
+  try {
+    do { const a = performance.now(), more = wpreStep(J.m, J), d = performance.now() - a; J.steps++; if (d > J.maxStep) J.maxStep = d; if (!more || !J.phase) break; } while (performance.now() - t0 < GLOAD.sliceMs);
+  } catch (e) { console.warn('[gfx] entry job', J.m.id, e); J.phase = ''; J.m._bw = null; }
+  J.frames++; J.work += performance.now() - t0;
+  return !!J.phase && performance.now() - J.t0 < GLOAD.jobMaxMs && J.frames < GLOAD.jobMaxFrames;
 }
 function enterWorldNow(deferred) {
   RL = rlookFor(map);
@@ -4008,11 +4243,13 @@ function buildLightGrid() {
   if (!WXS.on) { LT.amb = RL.lt.amb; LT.sun = RL.lt.sun; LT.lamp = 1; }
 }
 function ltKey(m) { return m.id + '|' + !!(P && P.kindled && P.kindled[m.id]) + '|' + !!(P && P.flags && P.flags.kingSlain); }
-function lightGridFor(m, R, sd) {
+function lightGridFor(m, R, sd) { return wbRun(lightGridSteps(m, R, sd)); }
+function* lightGridSteps(m, R, sd) {   // (polish: a generator, so the entry job / prewarm can bake it over frames)
   const gw = m.w * LT_RES, gh = m.h * LT_RES, G = new Float32Array(gw * gh * 3), LI = new Float32Array(gw * gh);
   const hl = Math.hypot(sd.x, sd.z) || 1, dx = sd.x / hl, dz = sd.z / hl, tanE = sd.y / hl;
   const spans = []; for (let i = 0; i < m.w * m.h; i++) spans.push(casterSpan(m.t[i], m, i % m.w, (i / m.w) | 0));
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    if (i === 0 && (j & 15) === 15) yield 'light';
     const px = (i + 0.5) / LT_RES, pz = (j + 0.5) / LT_RES, own = ((pz | 0) * m.w + (px | 0));
     let shade = 0;
     for (let t = 0.3; t < 8; t += 0.3) {
@@ -4129,7 +4366,7 @@ function updateSun() {
   const Rs = R + SHADOW.margin, drift = Math.max(Math.abs(cam.tx - SHADOW.cx), Math.abs(cam.ty - SHADOW.cz)), bld = SHADOW.bld;
   if (SHADOW.R !== Rs || SHADOW.need || drift > SHADOW.margin * 0.95) { aimShadow(sun, Rs, cam.tx, cam.th, cam.ty); SHADOW.cx = cam.tx; SHADOW.cz = cam.ty; SHADOW.R = Rs; SHADOW.need = true; }
   else if (drift > SHADOW.margin * 0.5 && !(bld && bld.on)) {
-    // spread over frames up to 2048 maps; bigger maps (ultra) re-render at once rather than hold a third 4096 target
+    // spread over frames up to 2048 maps; bigger maps (ultra) re-render at once rather than hold a third 3072 target
     if (sun.shadow.mapSize.x <= 2048) SHADOW.pending = [cam.tx, cam.th, cam.ty, Rs];
     else if (drift > SHADOW.margin * 0.6) { aimShadow(sun, Rs, cam.tx, cam.th, cam.ty); SHADOW.cx = cam.tx; SHADOW.cz = cam.ty; SHADOW.need = true; }
   }
@@ -4144,7 +4381,7 @@ function warpIsLocked(wp) { try { if (typeof warpLocked === 'function') return !
 // Fire flicker (shared by point lights, halos and ground pools): a few incommensurate sines
 function flick(fl, ph) { return 1 - fl * (0.12 + 0.1 * Math.sin(time * 11 + ph) + 0.07 * Math.sin(time * 23.7 + ph * 2) + 0.05 * Math.sin(time * 5.3 + ph * 0.7)); }
 function animateWorld(dt) {
-  const A = map.anim; if (!A) return;
+  const A = map.anim; if (!A || !curWorld || map.world !== curWorld) return;   // (polish: not while the entry job is still building / uploading it)
   for (const f of A.flames) { const k = 1 + Math.sin(time * 13 + f.sx * 40) * 0.08 + Math.sin(time * 7.3) * 0.05; f.s.scale.set(f.sx * (2 - k), f.sy * k, 1); }
   const lit = !!P.kindled[map.id];
   WIND.t.value = time; updateOccluder();

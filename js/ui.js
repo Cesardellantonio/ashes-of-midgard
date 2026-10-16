@@ -263,7 +263,7 @@ function renderHUD() {
   if (time - tipT > 0.25 || time < tipT) { tipT = time; tipHTML = currentTip(); const te = $('tip'); if (tipHTML) { if (cache.tip !== tipHTML) { cache.tip = tipHTML; te.innerHTML = tipHTML; } te.hidden = false; } else if (!te.hidden) te.hidden = true; }
   renderTracker(); renderDeepCard(); if (UI.open.gauntlet) rushTickUI();   // round 8
   if (typeof sqTick === 'function') sqTick();   // round 9: party frames, squad chat, speech bubbles
-  if (UI.open.help && (time - (UI.gfxT || 0) > 1 || time < UI.gfxT)) { UI.gfxT = time; const gi = $('gfxinfo'); if (gi) gi.textContent = gfxInfoText(); }   // round 6
+  if ((UI.open.help || UI.open.options) && (time - (UI.gfxT || 0) > 1 || time < UI.gfxT)) { UI.gfxT = time; const gi = $('gfxinfo'); if (gi) gi.textContent = gfxInfoText(); }   // round 6
   // Buff timers (or counters, e.g. spirit spheres)
   for (let i = 0; i < BUFFEL.length; i++) { const e = BUFFEL[i], b = P.buffs[e.k]; if (!b) continue; const v = b.count !== undefined ? b.count : buffT(b.t); if (e.v !== v) { e.v = v; e.sp.textContent = v; } }
 }
@@ -332,7 +332,9 @@ const WIN = {
   gauntlet: { title: 'The Gauntlet', w: 340, pos: () => [vw() - 560, 64] },
   // Controls round (C2): slots and a pad-friendly menu; key rebinding
   loadout: { title: 'Loadout', w: 480, pos: () => [vw() / 2 - 240, 56] },
-  keys: { title: 'Controls', w: 540, pos: () => [vw() / 2 - 270, 50] },
+  // Polish round (P5): one Options window (Graphics, Camera, Controls, Audio, Gameplay, About). 'keys' (Alt+K, the
+  // first-run card, older docs) is an alias that opens it on the Controls tab: see optAlias below.
+  options: { title: 'Options', w: 580, pos: () => [vw() / 2 - 290, 46] },
 };
 // Window positions are remembered per window (localStorage 'aom-winpos', UI px). Phones ignore them: windows open centred.
 let WINPOS = {};
@@ -349,6 +351,7 @@ function placeWin(id, el, fresh) {
   el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
 function openWin(id) {
+  id = optAlias(id);
   if (!WIN[id]) return;
   let el = $('w-' + id);
   if (!el) {
@@ -358,11 +361,11 @@ function openWin(id) {
     $('wins').appendChild(el);
     dragify(el, id);
   }
-  if (!UI.open[id]) placeWin(id, el);
+  if (!UI.open[id]) { placeWin(id, el); uiSnd('open'); }
   el.hidden = false; UI.open[id] = true; el.style.zIndex = ++UI.z; renderWin(id); syncMenus();
 }
-function closeWin(id) { const el = $('w-' + id); if (el) el.hidden = true; UI.open[id] = false; if (id === 'inv') UI.socketCard = null; if (id === 'shop') { UI.refineArm = null; UI.junkArm = false; } if (id === 'cardsage') UI.cardArm = null; hideTip(); syncMenus(); }
-function toggleWin(id) { UI.open[id] ? closeWin(id) : openWin(id); }
+function closeWin(id) { id = id === 'keys' ? 'options' : id; const el = $('w-' + id); if (el) el.hidden = true; if (UI.open[id]) uiSnd('close'); UI.open[id] = false; if (id === 'inv') UI.socketCard = null; if (id === 'shop') { UI.refineArm = null; UI.junkArm = false; } if (id === 'cardsage') UI.cardArm = null; hideTip(); syncMenus(); }
+function toggleWin(id) { if (id === 'keys') { if (UI.open.options && UI.optTab !== 'controls') { openWin(id); return; } UI.optTab = 'controls'; id = 'options'; } UI.open[id] ? closeWin(id) : openWin(id); }
 function dragify(el, id) {
   const tb = el.querySelector('.tb');
   tb.addEventListener('pointerdown', e => {
@@ -456,7 +459,7 @@ const RENDER = {
   help() {
     const k = (a, b) => `<div class="drow" style="height:auto;padding:3px 0"><span>${a}</span><span style="text-align:right">${b}</span></div>`;
     const act = isAction();
-    const mode = `<div class="sec">Control style</div><div class="tabs"><button class="btn ${act ? 'on' : ''}" data-act="ctrl:action">Action (keyboard)</button><button class="btn ${act ? '' : 'on'}" data-act="ctrl:classic">Classic (mouse)</button></div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-kb="!ov">Show the controls card</button><button class="btn" data-win="keys">Rebind keys</button><button class="btn" data-win="loadout">Loadout</button></div>` + (typeof TUTUI !== 'undefined' ? TUTUI.helpHTML() : '') + gfxOptionsHTML();
+    const mode = optHelpHTML();   // polish round: settings moved to the Options window; Help keeps a quick row and the links
     const keys = act
       ? hbHelpAction(k)
       : `${k('Walk', 'Click the ground, or hold to keep walking')}
@@ -763,7 +766,7 @@ RENDER.loadout = function () {
   const ent = (kind, id) => { const ref = kind + ':' + id, w = where(id), t = kind === 'skill' ? SKILLS[id] : ITEMS[id], lv = kind === 'skill' ? P.skills[id] : 0;
     return `<button class="lo-e${slotted.has(id) ? ' on' : ''}${off(kind)}" data-nav="e:${ref}" data-bind="${ref}" data-tip="${kind === 'skill' ? 'skill:' + id : 'hotitem:' + id}">${kind === 'skill' ? skillTile(id) : `<img src="${itemIconURL(id)}" data-ico="${id}" alt="" draggable="false">`}<span><b>${esc(t.name)}</b><small>${kind === 'skill' ? `Lv ${lv} · ${t.sp(lv)} SP` : '×' + countItem(id)}${w ? ` · <em>${esc(w)}</em>` : ''}</small></span></button>`; };
   const pg2 = hk('page2'), banner = arm ? `<div class="lo-arm">Choose ${arm[0] === 's' ? 'a skill' : arm[0] === 'h' ? 'a skill or an item' : 'an item'} for <b>${esc(hbSlotName(arm))}</b> · ${kc('Esc')} cancel</div>` : '';
-  const nav = [['status', 'Status'], ['inv', 'Items'], ['equip', 'Equip'], ['skills', 'Skills'], ['journal', 'Quests'], ['worldmap', 'Map'], ['keys', 'Controls'], ['help', 'Help']];
+  const nav = [['status', 'Status'], ['inv', 'Items'], ['equip', 'Equip'], ['skills', 'Skills'], ['journal', 'Quests'], ['worldmap', 'Map'], ['options', 'Options'], ['help', 'Help']];
   const slots = act
     ? `<div class="sec">Skill bar <span class="muted" style="font-weight:400">· hold ${kc(pg2)} for page 2</span></div><div class="lo-slots">${[0, 1, 2, 3].map(i => slot('s:' + i)).join('')}<span class="lo-sep">${kc(pg2)}</span>${[4, 5, 6, 7].map(i => slot('s:' + i)).join('')}</div>`
       + `<div class="sec">Item slots <span class="muted" style="font-weight:400">· keys ${kc(hbItemKeys())} use them · pad: d-pad</span></div><div class="lo-slots">${[0, 1, 2, 3].map(i => slot('r:' + i)).join('')}<button class="btn lo-auto" data-nav="b:auto" title="Best healing and SP potions on the item slots, learned skills on empty skill slots">Auto-fill</button></div>`
@@ -825,7 +828,7 @@ function hbPadSVG() {
     + `<rect x="190" y="70" width="14" height="8" rx="3" fill="#6d7894"/><rect x="216" y="70" width="14" height="8" rx="3" fill="#6d7894"/>${t(197, 64, 'Back', 'end')}${t(223, 64, 'Start', 'start')}${t(210, 51, 'Items · Menu')}`
     + `</svg>`;
 }
-RENDER.keys = function () {
+function optControlsHTML() {
   const can = typeof setKey === 'function', cap = UI.kbCap, ids = hbIds(), used = new Set();
   const row = id => { used.add(id); const on = cap === id, fl = UI.kbFlash === id;
     return `<button class="kb-row${on ? ' cap' : ''}${fl ? ' fl' : ''}" data-kb="${id}" data-nav="k:${id}" ${can ? '' : 'disabled'}><span>${esc(hbName(id))}</span>${on ? '<em>Press a key…</em>' : hk(id) ? kc(hk(id)) : '<i class="kb-none">none</i>'}<small>${esc(hpad(id))}</small></button>`; };
@@ -833,8 +836,8 @@ RENDER.keys = function () {
   const rest = ids.filter(id => !used.has(id) && id !== 'menu'); if (rest.length) groups += `<div class="kb-g"><div class="sec">Other</div>${rest.map(row).join('')}</div>`;
   return `<p class="muted" style="margin:0 0 4px;line-height:1.4">${can ? `Pick an action, then press its new key (${kc('Esc')} cancels). A key another action uses swaps over. ${kc('Esc')} always opens the menu, and ${kc('5')}–${kc('9')} still work for the classic hotbar.` : 'Key rebinding arrives with the new controls file.'}</p>`
     + `<div class="kb-cols">${groups}</div><div class="row" style="gap:6px;margin-top:8px"><button class="btn" data-kb="!reset" data-nav="b:reset" ${can && typeof resetKeys === 'function' ? '' : 'disabled'}>Reset to defaults</button><button class="btn" data-kb="!ov" data-nav="b:ov">Show the controls card</button></div>`
-    + hbCamHTML() + `<div class="sec">Gamepad</div>${hbPadSVG()}`;
-};
+    + `<div class="sec">Gamepad</div>${hbPadSVG()}`;
+}
 /* ---------- Camera settings (CAMSET in js/controls.js, saved in localStorage 'aom-cam') ---------- */
 const hbCamOn = () => typeof CAMSET === 'object' && CAMSET && typeof setCamSetting === 'function';
 const hbStrName = v => v < 0.2 ? 'Light' : v < 0.4 ? 'Gentle' : v < 0.65 ? 'Medium' : v < 0.85 ? 'Strong' : 'Snappy';
@@ -866,7 +869,7 @@ function hbCamNudge(k, dir) {
 function hbCamLabel(k) { return k === 'strength' ? hbStrName(CAMSET.strength) : `${CAMSET.speed}°/s`; }
 addEventListener('input', e => { const r = e.target; if (!r || !r.classList || !r.classList.contains('cam-rng') || !hbCamOn()) return; setCamSetting(r.dataset.cam, +r.value, true); const em = r.parentNode && r.parentNode.querySelector('[data-camv]'); if (em) em.textContent = hbCamLabel(r.dataset.cam); });
 addEventListener('change', e => { const r = e.target; if (r && r.classList && r.classList.contains('cam-rng') && typeof controlsChanged === 'function') controlsChanged('cam'); });
-AFTER.keys = bd => { const keys = hbNavEls(bd).map(e => e.dataset.nav); if (!keys.includes(UI.kbFoc)) UI.kbFoc = keys[0] || null; hbPaint(bd, UI.kbFoc, true); };
+AFTER.options = bd => { const keys = hbNavEls(bd).map(e => e.dataset.nav); if (!keys.includes(UI.kbFoc)) UI.kbFoc = keys.includes('t:' + UI.optTab) ? 't:' + UI.optTab : keys[0] || null; hbPaint(bd, UI.kbFoc, true); };
 function hbIds() { const K = hbKM(); return K ? Object.keys(K) : Object.keys(HB_DEF); }
 function hbKbAct(id) {
   if (id === '!reset') { if (typeof resetKeys === 'function') { resetKeys(); log('Keys reset to the defaults.', 'sys'); } UI.kbCap = null; UI.dirty = true; UI.abSig = ''; return; }
@@ -887,13 +890,14 @@ function hbCapture(e) {
 }
 function hbKbKey(e) {
   if (e.altKey || e.ctrlKey || e.metaKey) return false;
-  const bd = $('w-keys').querySelector('.bd'), d = hbDir(e);
+  const bd = $('w-options').querySelector('.bd'), d = hbDir(e);
   if (d) {
     const f = UI.kbFoc || '';
     if (d[0] && (f === 'c:strength' || f === 'c:speed')) { hbCamNudge(f.slice(2), d[0]); UI.dirty = true; return true; }   // left / right adjust a slider
+    if (d[0] && optNudge(bd, f, d[0])) return true;   // polish round: the other sliders (audio)
     UI.kbFoc = hbNav(bd, UI.kbFoc, d[0], d[1]); hbPaint(bd, UI.kbFoc); return true;
   }
-  if (hbOK(e)) { if (!e.repeat) { const f = UI.kbFoc || ''; if (f.startsWith('k:')) hbKbAct(f.slice(2)); else if (f === 'b:reset') hbKbAct('!reset'); else if (f === 'b:ov') hbKbAct('!ov'); else if (f.startsWith('c:') && f !== 'c:strength' && f !== 'c:speed') hbKbAct('!cam:' + f.slice(2)); } return true; }
+  if (hbOK(e)) { if (!e.repeat) { const f = UI.kbFoc || ''; if (f.startsWith('k:')) hbKbAct(f.slice(2)); else if (f === 'b:reset') hbKbAct('!reset'); else if (f === 'b:ov') hbKbAct('!ov'); else if (f.startsWith('c:') && f !== 'c:strength' && f !== 'c:speed') hbKbAct('!cam:' + f.slice(2)); else optNavOK(bd, f); } return true; }
   return false;
 }
 
@@ -954,11 +958,11 @@ function hbKey(e) {
   if (!$('dialog').hidden) return false;
   const top = hbTopWin();
   if (top === 'loadout') return hbLoKey(e);
-  if (top === 'keys') return hbKbKey(e);
+  if (top === 'options') return optTabKey(e) || hbKbKey(e);
   return false;
 }
 // The game ignores the pad while these are up (C1's pad dispatch asks first).
-function uiPadCapture() { if (!started) return false; const ov = $('ctlov'); if ((ov && !ov.hidden) || UI.sm || UI.kbCap || (typeof TUTUI !== 'undefined' && TUTUI.open())) return true; const t = hbTopWin(); return t === 'loadout' || t === 'keys'; }
+function uiPadCapture() { if (!started) return false; const ov = $('ctlov'); if ((ov && !ov.hidden) || UI.sm || UI.kbCap || (typeof TUTUI !== 'undefined' && TUTUI.open())) return true; const t = hbTopWin(); return t === 'loadout' || t === 'options'; }
 function hbPadUI() {
   if (!navigator.getGamepads || !(hbPadOn() || (typeof PAD_SEEN !== 'undefined' && PAD_SEEN))) return;
   let gp = null; const l = navigator.getGamepads(); for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) { gp = l[i]; break; } if (!gp) return;
@@ -966,7 +970,7 @@ function hbPadUI() {
   const st = Math.abs(ax) > 0.6 ? (ax > 0 ? 15 : 14) : Math.abs(ay) > 0.6 ? (ay > 0 ? 13 : 12) : -1; if (st >= 0) now[st] = true;
   const prev = UI.padPrev || []; UI.padPrev = now; if (typeof TUTUI !== 'undefined' && now.some(Boolean)) TUTUI.padSeen();   // onboarding: pad glyphs
   if (!uiPadCapture()) return;
-  const CODES = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape', 2: 'KeyX', 3: 'Delete' };
+  const CODES = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape', 2: 'KeyX', 3: 'Delete', 4: 'PageUp', 5: 'PageDown' };   // LB / RB: the Options tabs
   for (const b in CODES) {
     if (!now[b] || prev[b]) continue;
     const code = CODES[b], ev = { type: 'keydown', code, key: code, repeat: false, target: document.body, preventDefault() {} };
@@ -1059,7 +1063,7 @@ function hbHelpAction(k) {
 }
 function hbAltList() {
   if (typeof ALTWIN === 'undefined') return 'Alt+A Status · Alt+E Items · Alt+Q Equip · Alt+S Skills · Alt+U Journal · Alt+W World Map';
-  const seen = new Set(); return Object.entries(ALTWIN).filter(([, w]) => WIN[w] && !seen.has(w) && seen.add(w)).map(([c, w]) => `Alt+${esc(hbCodeLabel(c))} ${esc(w === 'keys' ? 'Keys' : WIN[w].title)}`).join(' · ');
+  const seen = new Set(); return Object.entries(ALTWIN).filter(([, w]) => (WIN[w] || w === 'keys') && !seen.has(w) && seen.add(w)).map(([c, w]) => `Alt+${esc(hbCodeLabel(c))} ${esc(w === 'keys' ? 'Controls' : WIN[w].title)}`).join(' · ');
 }
 // Kindled waystones in story order; the travel buttons show the level range.
 function travelList() { return MAP_ORDER.filter(k => MAPDEFS[k] && P.kindled[k]).concat(Object.keys(P.kindled).filter(k => MAPDEFS[k] && !MAP_ORDER.includes(k))); }
@@ -1362,7 +1366,7 @@ function handleAct(act, e) {
     case 'worldmap': openWin('worldmap'); break;
     case 'wipe': UI.wipeArm = true; break;
     case 'ctrl': setCtrlMode(b); break;
-    case 'wipe2': store('aom-save', null); location.reload(); break;
+    case 'wipe2': store(slotKey(SAVESLOT.cur), null); location.reload(); break;
     // Round 6: mount, pets, graphics options
     case 'mount': toggleMount(); break;
     case 'pethatch': { const it = findItem(+b); if (it) hatchEgg(it); break; }
@@ -1370,7 +1374,7 @@ function handleAct(act, e) {
     case 'petegg': petToEgg(); break;
     case 'petrename': { const el = $('petname'); if (el) petRename(el.value); UI.petDraft = null; break; }
     case 'gfxq': if (typeof GFX !== 'undefined' && GFX.setQuality) { GFX.setQuality(b); log(`Graphics: ${b}.`, 'sys'); } break;
-    case 'gfxanime': if (typeof GFX !== 'undefined') { GFX.animeFx = GFX.animeFx === false; store('aom-animefx', GFX.animeFx ? '1' : '0'); log(`Anime combat effects ${GFX.animeFx ? 'on' : 'off'}.`, 'sys'); } break;
+    case 'gfxanime': if (optReduce()) { log('Reduce effects is on: turn it off in Options first.', 'warn'); break; } if (typeof GFX !== 'undefined') { GFX.animeFx = GFX.animeFx === false; store('aom-animefx', GFX.animeFx ? '1' : '0'); log(`Anime combat effects ${GFX.animeFx ? 'on' : 'off'}.`, 'sys'); } break;
     case 'gfxauto': if (typeof GFX !== 'undefined') { GFX.auto = !GFX.auto; store('aom-gfx-auto', GFX.auto ? 'on' : 'off'); if (!GFX.auto && GFX.setLevel) GFX.setLevel(0); log(`Auto quality ${GFX.auto ? 'on' : 'off'}.`, 'sys'); } break;
     default: if (ACTS[a]) ACTS[a](b, c, e);   // round 8: actions registered by later sections
   }
@@ -1418,12 +1422,13 @@ function dialog(name, text, opts) {
   let pn = null; for (const p of DLG_PANELS) { try { if (p.test(name, opts)) { pn = p; break; } } catch (e) { /* data not loaded: plain menu */ } }
   return new Promise(res => {
     dlgResolve = res; const dg = $('dialog'); dg.hidden = false; $('dname').textContent = name;
+    $('dtext').classList.remove('tw', 'twdone'); DLGT.end = 0;
     try { setDialogPortrait(name, text); } catch (e) { console.error(e); }
     DLG.cur = pn ? { pn, name, text, opts } : null; UI.deepSel = null;
     dg.classList.toggle('panel', !!pn); $('dtb').hidden = !pn; $('dtbt').textContent = pn ? pn.title : '';
     if (pn) { try { dlgPanelDraw(true); } catch (e) { console.error(e); DLG.cur = null; dg.classList.remove('panel'); $('dtb').hidden = true; pn = null; } }
     if (!pn) {
-      const dt = $('dtext'); dt.innerHTML = `<span class="nm">[${esc(name)}]</span>` + text; dt.scrollTop = 0;
+      const dt = $('dtext'); dt.innerHTML = `<span class="nm">[${esc(name)}]</span>` + text; dt.scrollTop = 0; dlgReveal(dt);   // polish round: text speed
       $('dopts').className = opts.length > 2 ? 'menu-list' : '';
       $('dopts').innerHTML = opts.map((o, i) => `<button class="btn" data-dlg="${i}">${esc(o)}</button>`).join('');
     }
@@ -1818,10 +1823,11 @@ game.addEventListener('pointermove', e => { const el = $('tooltip'); if (!el.hid
 
 addEventListener('keydown', e => {
   if (e.target.id === 'sqin' && typeof sqInputKey === 'function') { sqInputKey(e); return; }   // round 9: squad chat input (action.js ignores INPUT targets)
-  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && !$('title').hidden) { if (e.isTrusted) UI.human = true; $('bNew').click(); } if (e.key === 'Enter' && e.target.id === 'petname') { handleAct('petrename'); e.target.blur(); } return; }
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && !$('title').hidden && e.target.id === 'nm') { if (e.isTrusted) UI.human = true; ($('bRise') || $('bNew')).click(); } if (e.key === 'Enter' && e.target.id === 'petname') { handleAct('petrename'); e.target.blur(); } return; }
   if (e.key === 'Alt') { mouse.alt = true; e.preventDefault(); return; }
   if (!started) return;
   if (e.key === 'Enter' && $('dialog').hidden && !e.repeat && typeof sqFocusChat === 'function' && sqFocusChat()) { e.preventDefault(); return; }   // round 9
+  if (!$('dialog').hidden && (e.key === 'Enter' || e.key === ' ') && dlgTwSkip()) { e.preventDefault(); return; }   // polish round: the rest of the line at once
   if (!$('dialog').hidden && (e.key === 'Enter' || e.key === ' ')) { const b = $('dopts').querySelector('button:not(.dup)'); if (b && document.activeElement !== b) { b.click(); e.preventDefault(); } return; }
   const k = e.key.toLowerCase();
   if (/^[1-9]$/.test(e.key)) {
@@ -1853,8 +1859,14 @@ addEventListener('resize', () => { resize(); if (map) setScreenParts(); applyUIZ
    ========================================================= */
 const SAVE_KEYS = ['name', 'hair', 'gender', 'hairStyle', 'cls', 'lvl', 'exp', 'jlvl', 'jexp', 'statPts', 'skillPts', 'st', 'skills', 'hp', 'sp', 'zeny', 'inv', 'equip', 'hot', 'map', 'x', 'y', 'lastWay', 'kindled', 'flags', 'lostZeny', 'playTime', 'quests', 'titles', 'title', 'ach', 'storage', 'mail', 'pet', 'mounted'];
 function serialize() { if (!P) return null; const o = {}; for (const k of SAVE_KEYS) o[k] = P[k]; o.uidc = uidc; o.v = 1; if (typeof squadSerialize === 'function') { try { squadSerialize(o); } catch (e) { console.error(e); } } return JSON.stringify(o); }   // round 9: core adds o.party / o.lead
-function saveGame() { if (!started || !P) return; const s = serialize(); if (s) store('aom-save', s); }
-function loadSave() { const raw = store('aom-save'); if (!raw) return null; try { return JSON.parse(raw); } catch (e) { return null; } }
+// Polish round (P5): three save slots. Slot 1 is localStorage 'aom-save' (today's key, unchanged), slots 2 and 3 are
+// 'aom-save-2' / 'aom-save-3' (auth.js syncs every 'aom-save-<slot>' key by name). SAVESLOT.cur is the slot in play;
+// 'aom-slot' remembers the last one played (Continue). loadSave(n) reads a slot (default: the one in play).
+const SAVESLOT = { cur: clamp(+store('aom-slot') || 1, 1, 3), n: 3 };
+const slotKey = n => n > 1 ? 'aom-save-' + n : 'aom-save';
+function slotRead(n) { const raw = store(slotKey(n)); if (!raw) return null; try { const o = JSON.parse(raw); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+function saveGame() { if (!started || !P) return; const s = serialize(); if (s) { store(slotKey(SAVESLOT.cur), s); if (store('aom-slot') !== String(SAVESLOT.cur)) store('aom-slot', String(SAVESLOT.cur)); } }
+function loadSave(n) { return slotRead(n || SAVESLOT.cur); }
 let questMigrate = false;
 function applySave(o) {
   P = Object.assign(newPlayer(o.name, o.hair), o); uidc = Math.max(uidc, o.uidc || 1);
@@ -1885,7 +1897,7 @@ function applySave(o) {
   if (typeof squadRestore === 'function') { try { squadRestore(o); } catch (e) { console.error(e); } }   // round 9: core rebuilds PARTY (old saves: a party of one)
 }
 function startGame(fresh) {
-  started = true; $('title').hidden = true; $('hud').hidden = false;
+  started = true; $('title').hidden = true; $('hud').hidden = false; ttlLeave(); if (!LDS.entering) ldsHide(true);   // polish round: title pad loop off; a direct start (tests) drops the boot loading screen
   resetRuntime(); calcStats();
   if (fresh) { P.hp = S.maxhp; P.sp = S.maxsp; }
   let x = P.x, y = P.y; const m = genMap(P.map);
@@ -1899,39 +1911,507 @@ function startGame(fresh) {
   hbOnStart();   // controls round: first-run controls card
 }
 const OPT_ON = 'border-color:#3a6ae0;box-shadow:0 0 0 1px #3a6ae0;background:linear-gradient(#e8f0ff,#c4d4f4);color:#1a3a8a';
-function showTitle() {
-  const save = loadSave(); const hairs = ['#b9b3a8', '#1d1a1a', '#a4532a', '#caa04f', '#6a7890'];
-  let hair = hairs[0], gender = 'm', hairStyle = 'spiky', armed = false;
-  const opt = (grp, val, txt, on) => `<button class="btn t-opt" data-g="${grp}" data-v="${val}" aria-pressed="${on}" style="${on ? OPT_ON : ''}">${txt}</button>`;
-  $('title').innerHTML = `<div class="t-wrap">
-    <div class="t-rune">ᚨᛊᚺᛖᛊ · ᛟᚠ · ᛗᛁᛞᚷᚨᚱᛞ</div>
-    <h1>Ashes of Midgard</h1>
-    <p class="t-sub">The Tree burned. You did not.</p>
-    <div class="t-card rwin"><div class="rtb"><span>Character</span></div><div class="rbd">
-      ${save ? `<button class="btn big" id="bCont">Continue · ${esc(save.name)}, Lv ${save.lvl} ${CLASSES[save.cls] ? CLASSES[save.cls].name : ''}</button><div class="sec" style="margin:6px 0 0">Or begin again</div>` : ''}
-      <label for="nm">Name</label><input id="nm" maxlength="16" value="Unkindled" autocomplete="off" spellcheck="false">
-      <label>Body</label><div class="hairs" role="group" aria-label="Body">${opt('gender', 'm', 'Male', true)}${opt('gender', 'f', 'Female', false)}</div>
-      <label>Hair style</label><div class="hairs" role="group" aria-label="Hair style">${opt('style', 'spiky', 'Spiky', true)}${opt('style', 'long', 'Long', false)}</div>
-      <label>Hair</label><div class="hairs">${hairs.map((h, i) => `<button class="hair ${i ? '' : 'on'}" data-h="${h}" style="background:${h}" aria-label="Hair color ${i + 1}"></button>`).join('')}</div>
-      <button class="btn big" id="bNew">Rise</button>
-    </div></div>
-    <p class="t-foot">Single-player · Saves in this browser at every Waystone</p></div>`;
-  $('title').querySelectorAll('.hair').forEach(b => b.onclick = () => { hair = b.dataset.h; $('title').querySelectorAll('.hair').forEach(x => x.classList.toggle('on', x === b)); });
-  $('title').querySelectorAll('.t-opt').forEach(b => b.onclick = () => {
-    if (b.dataset.g === 'gender') gender = b.dataset.v; else hairStyle = b.dataset.v;
-    $('title').querySelectorAll(`.t-opt[data-g="${b.dataset.g}"]`).forEach(x => { const on = x === b; x.setAttribute('aria-pressed', on); x.style.cssText = on ? OPT_ON : ''; });
-  });
-  if (save) $('bCont').onclick = e => { if (e && e.isTrusted) UI.human = true; Sfx.unlock(); applySave(save); startGame(false); };
-  $('bNew').onclick = e => { if (e && e.isTrusted) UI.human = true;   // controls round: a person (not a test) started, so the controls card may show
-    Sfx.unlock();
-    if (save && !armed) { armed = true; $('bNew').textContent = 'Rise, and erase the saved character'; $('bNew').classList.add('warn'); return; }
-    const name = ($('nm').value || 'Unkindled').trim().slice(0, 16) || 'Unkindled';
-    P = newPlayer(name, hair, gender, hairStyle); uidc = 1;
-    const kn = makeItem('knife'), sh = makeItem('cotton_shirt'); P.equip.weapon = kn; P.equip.body = sh;
-    P.inv.push(makeItem('red_potion', { qty: 10 }), makeItem('fly_wing', { qty: 3 }), makeItem('butterfly_wing', { qty: 1 }), makeItem('apple', { qty: 5 }));
-    intro(() => startGame(true));
-  };
+/* =========================================================
+   Polish round (P5, design/polish-contract.md): settings, UI sounds, the title screen, the loading screen and the
+   save-slot picker. The Options window, the dialogue text speed and the touch controls are further down
+   ("Polish round (P5): Options window" and "touch controls").
+   - Settings: localStorage 'aom-opts' = { reduce?: bool (unset: follows prefers-reduced-motion), text: 'instant' |
+     'fast' | 'normal', touch: 'auto' | 'on' | 'off' }. optSet(k, v) stores one and applies it.
+   - Reduce effects: anime combat effects off (their impact flashes and camera punch with them: ANIME.reduced), the
+     weather at its lightest (GFX.override.wx, the low preset's particle share), no screen shake (optShake, called by
+     frame() before render), and the title embers / CSS motion stilled (body.rfx). GFX.reduceFx mirrors it for gfx.
+   - UI sounds: uiSnd('open' | 'close' | 'click' | 'error') plays AUDIO 'ui_*' (js/audio.js) when it is loaded;
+     Sfx.click routes there too, so every existing button click uses the new sound. Without AUDIO: the old synth.
+   - Title (showTitle(screen?)): 'menu' (a hero is saved: Continue / New game / Load game / Options), 'slots' (the
+     picker; TTL.mode 'new' | 'load'; delete and overwrite ask in place), 'new' (the character form). With nothing
+     saved the form is the whole title and its button is #bNew, as the test suites expect: a scripted
+     bNew.click() + story.click() starts a game synchronously. A person's click (isTrusted, or a key / pad press on
+     the title) goes through the loading screen. Keys: arrows / W S move, Enter / Space choose, Esc back. Pad: d-pad
+     or stick, A choose, B back.
+   - Loading (lds*): #loading (index.html) shows from the first paint. ldsBoot() runs GFX.precompileAll(progress)
+     (missing, or a headless run: a 300 ms pause) and waits for the sprite indexes (SHEETS.indexReady), never more than 6 s, then fades
+     to the title. ldsEnter(fn) covers New / Continue: a short fade with a random tip (TUTORIAL.loadTips) over the
+     map build, out again once the world's loading gate (GFX.load.pending) opens (at most 4 s).
+   ========================================================= */
+const OPT = (() => { try { const o = JSON.parse(store('aom-opts') || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* unreadable: defaults */ } return {}; })();
+const PRM = { v: false };   // prefers-reduced-motion, kept current
+try { const mq = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)'); if (mq) { PRM.v = !!mq.matches; if (mq.addEventListener) mq.addEventListener('change', e => { PRM.v = !!e.matches; if (OPT.reduce === undefined) optApplyReduce(true); }); } } catch (e) { /* no matchMedia */ }
+const optReduce = () => OPT.reduce === undefined || OPT.reduce === null ? PRM.v : !!OPT.reduce;
+function optSet(k, v) {
+  if (v === undefined) delete OPT[k]; else OPT[k] = v;
+  store('aom-opts', JSON.stringify(OPT));
+  if (k === 'reduce') optApplyReduce(true);
+  if (k === 'touch') touchSet();
+  optRerender();
 }
+function optApplyReduce(force) {
+  const on = optReduce(); if (document.body) document.body.classList.toggle('rfx', on);
+  if ((!on && !force) || typeof GFX === 'undefined' || !GFX) return;
+  GFX.reduceFx = on;
+  GFX.animeFx = on ? false : store('aom-animefx') !== '0';
+  try { if (typeof ANIME !== 'undefined' && ANIME) ANIME.reduced = on || PRM.v; } catch (e) { /* no anime layer */ }
+  const ov = Object.assign({}, GFX.override || {}); if (on) ov.wx = 0.35; else delete ov.wx;
+  GFX.override = Object.keys(ov).length ? ov : null;
+  try { if (typeof gfxEffective === 'function' && GFX.quality && GFX.preset) GFX.preset = gfxEffective(GFX.quality, GFX.ladder && GFX.ladder[GFX.level]); if (GFX.wx) GFX.wx.dirty = true; } catch (e) { console.warn('[options] weather', e); }
+}
+function optShake() { if (optReduce() && typeof SHAKE !== 'undefined' && SHAKE) SHAKE = 0; }
+function optRerender() { UI.dirty = true; for (const id of ['options', 'help']) if (UI.open[id]) renderWin(id); }
+optApplyReduce(false);
+
+/* ---------- UI sounds ---------- */
+const UISND = { err: 0 };
+function uiSnd(k) {
+  if (typeof AUDIO === 'undefined' || !AUDIO || typeof AUDIO.play !== 'function') return false;
+  if (k === 'error') { const t = performance.now(); if (t - UISND.err < 350) return true; UISND.err = t; }
+  try { AUDIO.play('ui_' + k); } catch (e) { /* sound is optional */ }
+  return true;
+}
+(function () { const c0 = Sfx.click; Sfx.click = function () { if (uiSnd('click')) return; return c0.apply(this, arguments); }; })();
+
+/* ---------- Version (build-site.sh writes window.AOM_VERSION into the published site; the source tree has none) ---------- */
+function aomVersion() {
+  const v = typeof AOM_VERSION !== 'undefined' && AOM_VERSION; if (!v) return 'dev';
+  if (typeof v !== 'object') return String(v);
+  return [v.n ? 'v' + v.n : '', v.hash, v.date].filter(Boolean).join(' · ') || 'dev';
+}
+
+/* ---------- Save slots: what the picker shows ---------- */
+const slotPlay = t => { t = Math.max(0, Math.round(+t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return h ? `${h} h ${m} min` : m ? `${m} min` : 'Just begun'; };
+function slotInfo(n) {
+  const o = slotRead(n); if (!o || !o.name) return null;
+  const c = CLASSES[o.cls] ? o.cls : 'novice';
+  return { n, name: String(o.name).slice(0, 16), cls: c, cname: CLASSES[c].name, lvl: o.lvl | 0, jlvl: o.jlvl | 0, map: MAPDEFS[o.map] ? MAPDEFS[o.map].name : '', time: +o.playTime || 0, gender: o.gender, style: o.hairStyle, hair: o.hair };
+}
+const slotAny = () => [1, 2, 3].some(n => !!slotInfo(n));
+const slotFree = () => [1, 2, 3].find(n => !slotInfo(n)) || 0;
+function slotDelete(n) { store(slotKey(n), null); if (+store('aom-slot') === n) store('aom-slot', null); }
+function ttlContSlot() { const l = +store('aom-slot'); if (l && slotInfo(l)) return l; return [1, 2, 3].find(n => slotInfo(n)) || 0; }
+
+/* ---------- Title screen ---------- */
+const TTL = { scr: null, mode: 'load', slot: 0, ask: null, name: 'Unkindled', hair: '#b9b3a8', gender: 'm', style: 'spiky', raf: 0, pad: {}, hk: false, bound: false };
+const TTL_HAIRS = ['#b9b3a8', '#1d1a1a', '#a4532a', '#caa04f', '#6a7890'];
+const TTL_EMBERS = Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(7 + (i * 7) % 6).toFixed(1)}s;--o:-${((i * 1.7) % 8).toFixed(1)}s;--s:${2 + (i % 3)}px;--w:${((i % 5) - 2) * 14}px"></i>`).join('');
+const TTL_TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ttlHuman = e => !!(e && e.isTrusted) || TTL.hk;
+const ttlPor = i => `<span class="t-por">${classPortraitHTML(i.cls, i.gender, i.style, i.hair)}</span>`;
+const ttlSlotLine = i => `<b>${esc(i.name)}</b><span>Lv ${i.lvl} ${esc(i.cname)} · Job ${i.jlvl}</span><small>${i.map ? esc(i.map) + ' · ' : ''}${slotPlay(i.time)}</small>`;
+function showTitle(scr) {
+  const has = slotAny();
+  if (scr) TTL.scr = scr;
+  if (!has) { TTL.scr = 'new'; TTL.slot = slotFree() || 1; TTL.ask = null; }
+  else if (!['menu', 'slots', 'new'].includes(TTL.scr)) TTL.scr = 'menu';
+  const body = TTL.scr === 'menu' ? ttlMenu() : TTL.scr === 'slots' ? ttlSlots() : ttlForm(has);
+  $('title').innerHTML = `<div class="t-embers" aria-hidden="true">${TTL_EMBERS}</div><div class="t-wrap t-${TTL.scr}">
+    <div class="t-logo"><div class="t-rune">ᚨᛊᚺᛖᛊ · ᛟᚠ · ᛗᛁᛞᚷᚨᚱᛞ</div><h1>Ashes of Midgard</h1><p class="t-sub">The Tree burned. You did not.</p></div>
+    <div class="t-main">${body}</div>
+    <p class="t-foot">Single-player · ${has ? 'Three save slots in this browser, saved at every Waystone' : 'Saves in this browser at every Waystone'}</p></div>
+    <div class="t-ver" title="Version">${esc(aomVersion())}</div>`;
+  ttlEnter();
+}
+function ttlMenu() {
+  const n = ttlContSlot(), i = slotInfo(n), cnt = [1, 2, 3].filter(k => slotInfo(k)).length;
+  return `<div class="t-card rwin t-mcard"><div class="rbd">
+    ${i ? `<div class="t-hero">${ttlPor(i)}<div class="t-si">${ttlSlotLine(i)}</div><em class="t-sn">Slot ${n}</em></div>` : ''}
+    <button class="btn big t-b prim" id="bCont" data-tnav>Continue</button>
+    <button class="btn big t-b" id="bNew" data-tnav>New game</button>
+    <button class="btn big t-b" id="bLoad" data-tnav>Load game <small>${cnt} of 3</small></button>
+    <button class="btn big t-b" id="bOpt" data-tnav>Options</button>
+  </div></div>`;
+}
+function ttlSlots() {
+  const nw = TTL.mode === 'new';
+  const rows = [1, 2, 3].map(n => {
+    const i = slotInfo(n), A = TTL.ask && TTL.ask.n === n && i ? TTL.ask : null;
+    if (A) return `<div class="t-slot ttl-ask" role="alertdialog" aria-label="Confirm">${ttlPor(i)}<div class="t-ask"><p>${A.kind === 'del' ? `Delete <b>${esc(i.name)}</b>, Lv ${i.lvl} ${esc(i.cname)}? This cannot be undone.` : `Slot ${n} holds <b>${esc(i.name)}</b>. Begin again here and lose that hero?`}</p><div class="t-askb"><button class="btn warn" data-ttl="ok" data-tnav>${A.kind === 'del' ? 'Delete' : 'Overwrite'}</button><button class="btn" data-ttl="no" data-tnav>Keep</button></div></div></div>`;
+    if (!i) return `<div class="t-slot"><button class="t-sl empty" ${nw ? `data-ttl="pick:${n}" data-tnav` : 'disabled'}><span class="t-por t-plus">${nw ? '+' : ''}</span><span class="t-si"><b>Empty slot</b><small>${nw ? 'Begin a new hero here' : 'No hero saved here'}</small></span><em class="t-sn">${n}</em></button></div>`;
+    return `<div class="t-slot"><button class="t-sl" data-ttl="${nw ? 'pick' : 'load'}:${n}" data-tnav>${ttlPor(i)}<span class="t-si">${ttlSlotLine(i)}</span><em class="t-sn">${n}</em></button><button class="t-del" data-ttl="del:${n}" data-tnav title="Delete this hero" aria-label="Delete the hero in slot ${n}">${TTL_TRASH}</button></div>`;
+  }).join('');
+  return `<div class="t-card rwin t-scard"><div class="rtb"><span>${nw ? 'New game · choose a slot' : 'Load game'}</span></div><div class="rbd">${rows}<button class="btn t-b t-back" data-ttl="back" data-tnav>Back</button></div></div>`;
+}
+function ttlForm(has) {
+  const T = TTL, opt = (g, v, txt) => { const on = (g === 'gender' ? T.gender : T.style) === v; return `<button class="btn t-opt${on ? ' on' : ''}" data-g="${g}" data-v="${v}" aria-pressed="${on}" data-tnav>${txt}</button>`; };
+  return `<div class="t-card rwin t-fcard"><div class="rtb"><span>${has ? `New hero · Slot ${T.slot}` : 'Character'}</span></div><div class="rbd">
+    <div class="t-fh"><div class="t-ff">
+      <label for="nm">Name</label><input id="nm" maxlength="16" value="${esc(T.name)}" autocomplete="off" spellcheck="false" data-tnav>
+      <label>Body</label><div class="hairs" role="group" aria-label="Body">${opt('gender', 'm', 'Male')}${opt('gender', 'f', 'Female')}</div>
+      <label>Hair style</label><div class="hairs" role="group" aria-label="Hair style">${opt('style', 'spiky', 'Spiky')}${opt('style', 'long', 'Long')}</div>
+      <label>Hair</label><div class="hairs">${TTL_HAIRS.map((h, i) => `<button class="hair ${T.hair === h ? 'on' : ''}" data-h="${h}" style="background:${h}" aria-label="Hair color ${i + 1}" data-tnav></button>`).join('')}</div>
+    </div>${ttlPor({ cls: 'novice', gender: T.gender, style: T.style, hair: T.hair })}</div>
+    <button class="btn big t-b prim" id="${has ? 'bRise' : 'bNew'}" data-tnav>Rise</button>
+    ${has ? '<button class="btn t-b t-back" data-ttl="back" data-tnav>Back</button>' : '<button class="btn t-b t-back" id="bOpt" data-tnav>Options</button>'}
+  </div></div>`;
+}
+function ttlFocus(sel) { if (TTL.touch) return; const el = sel && document.querySelector('#title ' + sel); if (el) { el.focus({ preventScroll: true }); return; } const f = ttlNavEls()[0]; if (f && f.tagName !== 'INPUT') f.focus({ preventScroll: true }); }
+function ttlEnter() {
+  $('game').classList.add('ttl');
+  TTL.touch = typeof touchDevice === 'function' && touchDevice();
+  if (!TTL.raf) TTL.raf = requestAnimationFrame(ttlPad);
+  const a = TTL.ask ? '[data-ttl="no"]' : TTL.scr === 'menu' ? '#bCont' : TTL.scr === 'new' ? '#bRise, #bNew' : TTL.mode === 'new' && document.querySelector('#title .t-sl.empty[data-ttl]') ? '.t-sl.empty[data-ttl]' : '.t-sl[data-ttl]';
+  ttlFocus(a);
+}
+function ttlLeave() { if (TTL.raf) cancelAnimationFrame(TTL.raf); TTL.raf = 0; const was = $('game').classList.contains('ttl'); $('game').classList.remove('ttl'); if (was && UI.open.options) closeWin('options'); }
+function ttlRise(e) {
+  const human = ttlHuman(e); if (human) UI.human = true; Sfx.unlock();
+  const name = (($('nm') && $('nm').value) || TTL.name || 'Unkindled').trim().slice(0, 16) || 'Unkindled';
+  SAVESLOT.cur = TTL.slot || slotFree() || 1; TTL.name = 'Unkindled';
+  P = newPlayer(name, TTL.hair, TTL.gender, TTL.style); uidc = 1;
+  const kn = makeItem('knife'), sh = makeItem('cotton_shirt'); P.equip.weapon = kn; P.equip.body = sh;
+  P.inv.push(makeItem('red_potion', { qty: 10 }), makeItem('fly_wing', { qty: 3 }), makeItem('butterfly_wing', { qty: 1 }), makeItem('apple', { qty: 5 }));
+  const go = () => intro(() => (human ? ldsEnter(() => startGame(true)) : startGame(true)));
+  if (human) ldsGate(go); else go();
+}
+function ttlContinue(e, n) {
+  const save = slotRead(n); if (!save) { showTitle(); return; }
+  const human = ttlHuman(e); if (human) UI.human = true; Sfx.unlock();
+  SAVESLOT.cur = n; store('aom-slot', String(n));
+  const go = () => { applySave(save); startGame(false); };
+  if (human) ldsGate(() => ldsEnter(go)); else go();
+}
+function ttlBack() {
+  if (TTL.ask) { TTL.ask = null; showTitle('slots'); return true; }
+  if (TTL.scr === 'slots') { showTitle('menu'); ttlFocus(TTL.mode === 'new' ? '#bNew' : '#bLoad'); return true; }
+  if (TTL.scr === 'new' && slotAny()) { showTitle('slots'); return true; }
+  return false;
+}
+function ttlClick(e) {
+  if (started) return;
+  const t = e.target.closest('button'); if (!t || t.disabled || t.closest('#aom-tc')) return;
+  const id = t.id, [k, v] = (t.dataset.ttl || '').split(':'), n = +v;
+  if (t.classList.contains('hair') || t.classList.contains('t-opt')) {
+    if (t.dataset.h) TTL.hair = t.dataset.h; else if (t.dataset.g === 'gender') TTL.gender = t.dataset.v; else TTL.style = t.dataset.v;
+    Sfx.click(); showTitle('new'); ttlFocus(t.dataset.h ? `.hair[data-h="${t.dataset.h}"]` : `.t-opt[data-g="${t.dataset.g}"][data-v="${t.dataset.v}"]`); return;
+  }
+  if (id === 'bCont') { uiSnd('open'); ttlContinue(e, ttlContSlot()); return; }
+  if (id === 'bNew' && TTL.scr === 'menu') { Sfx.click(); TTL.mode = 'new'; TTL.ask = null; showTitle('slots'); return; }
+  if (id === 'bNew' || id === 'bRise') { uiSnd('open'); ttlRise(e); return; }
+  if (id === 'bLoad') { Sfx.click(); TTL.mode = 'load'; TTL.ask = null; showTitle('slots'); return; }
+  if (id === 'bOpt') { openWin('options'); const w = $('w-options'); if (w && !phoneUI()) w.style.top = Math.max(6, Math.round((vh() - w.offsetHeight) / 2)) + 'px'; return; }   // centred over the title
+  if (!k) return;
+  Sfx.click();
+  if (k === 'back') ttlBack();
+  else if (k === 'pick') { if (slotInfo(n)) { TTL.ask = { kind: 'over', n }; showTitle('slots'); } else { TTL.slot = n; showTitle('new'); ttlFocus('#nm'); } }
+  else if (k === 'load') ttlContinue(e, n);
+  else if (k === 'del') { TTL.ask = { kind: 'del', n }; showTitle('slots'); }
+  else if (k === 'no') { const A = TTL.ask; TTL.ask = null; showTitle('slots'); if (A) ttlFocus(`[data-ttl$=":${A.n}"]`); }
+  else if (k === 'ok') {
+    const A = TTL.ask; TTL.ask = null; if (!A) { showTitle('slots'); return; }
+    if (A.kind === 'del') { slotDelete(A.n); uiSnd('close'); showTitle(slotAny() ? 'slots' : 'new'); }
+    else { TTL.slot = A.n; showTitle('new'); ttlFocus('#nm'); }
+  }
+}
+const ttlNavEls = () => [...document.querySelectorAll('#title [data-tnav], #title #aom-tc button')].filter(e => !e.disabled && e.offsetParent !== null);
+function ttlMove(d) {
+  const els = ttlNavEls(); if (!els.length) return;
+  const i = els.indexOf(document.activeElement), j = i < 0 ? (d > 0 ? 0 : els.length - 1) : (i + d + els.length) % els.length;
+  els[j].focus({ preventScroll: false }); Sfx.click();
+}
+function ttlKey(e) {
+  if (started || $('title').hidden || ($('aom-ov') && !$('aom-ov').hidden) || !$('story').hidden || (e.target && e.target.closest && e.target.closest('#aom-ov'))) return;
+  if (!$('loading').hidden && !$('loading').classList.contains('out')) { e.preventDefault && e.preventDefault(); return; }
+  if (UI.open.options) {
+    if (e.code === 'Escape' && !UI.kbCap) { closeWin('options'); ttlFocus('#bOpt'); e.preventDefault(); return; }
+    if (UI.kbCap) { hbCapture(e); e.preventDefault(); return; }
+    if (optTabKey(e) || hbKbKey(e)) e.preventDefault();
+    return;
+  }
+  if (e.altKey && e.code === 'KeyO') { e.preventDefault(); openWin('options'); return; }   // Alt+O works on the title too
+  const typing = e.target && e.target.tagName === 'INPUT';
+  const c = e.code, d = c === 'ArrowDown' || c === 'ArrowRight' || (!typing && (c === 'KeyS' || c === 'KeyD')) ? 1 : c === 'ArrowUp' || c === 'ArrowLeft' || (!typing && (c === 'KeyW' || c === 'KeyA')) ? -1 : 0;
+  if (d && !(typing && (c === 'ArrowLeft' || c === 'ArrowRight'))) { e.preventDefault(); ttlMove(d); return; }
+  if (c === 'Escape') { if (ttlBack()) e.preventDefault(); return; }
+  if ((c === 'Enter' || c === 'NumpadEnter' || c === 'Space') && !typing) {
+    const f = document.activeElement;
+    e.preventDefault();
+    if (e.repeat) return;
+    const b = f && $('title').contains(f) && f.tagName === 'BUTTON' ? f : null;
+    if (!b) { ttlMove(1); return; }
+    TTL.hk = e.isTrusted !== false; try { b.click(); } finally { TTL.hk = false; }
+  }
+}
+// The pad on the title (hbPadUI only runs in a game): d-pad / left stick move, A chooses, B goes back.
+function ttlPad() {
+  TTL.raf = 0; if (started || $('title').hidden) return;
+  TTL.raf = requestAnimationFrame(ttlPad);
+  if (!navigator.getGamepads || typeof PAD_SEEN === 'undefined' || !PAD_SEEN) return;
+  let gp = null; const l = navigator.getGamepads() || []; for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) { gp = l[i]; break; } if (!gp) return;
+  const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), ay = gp.axes[1] || 0, ax = gp.axes[0] || 0;
+  const now = { ArrowUp: b(12) || ay < -0.6, ArrowDown: b(13) || ay > 0.6, ArrowLeft: b(14) || ax < -0.6, ArrowRight: b(15) || ax > 0.6, Enter: b(0), Escape: b(1), PageUp: b(4), PageDown: b(5) };
+  for (const code in now) if (now[code] && !TTL.pad[code]) { const tgt = document.activeElement || document.body; ttlKey({ code, key: code, isTrusted: true, repeat: false, target: tgt, preventDefault() {} }); }
+  TTL.pad = now;
+}
+$('title').addEventListener('click', ttlClick);
+$('title').addEventListener('input', e => { if (e.target && e.target.id === 'nm') TTL.name = e.target.value; });
+addEventListener('keydown', ttlKey, true);
+
+/* ---------- Loading screen ---------- */
+const LDS = { boot: null, done: false, entering: false, p: 0, hideT: 0, ms: 0, timedOut: false };
+const LD_TIPS = ['Rest at a Waystone to heal, set your return point and save.', 'A red circle on the ground means something is about to land there. Step out.', 'Block just before a blow lands to parry it.', 'Kindled Waystones are linked: travel between them from any one.'];
+function ldsTip() { const L = typeof TUTORIAL !== 'undefined' && TUTORIAL && Array.isArray(TUTORIAL.loadTips) && TUTORIAL.loadTips.length ? TUTORIAL.loadTips : LD_TIPS; return L[Math.floor(Math.random() * L.length)]; }
+function ldsSet(p) { LDS.p = Math.max(LDS.p, clamp(+p || 0, 0, 1)); const b = $('ldbar'), t = $('ldpct'); if (b) b.style.transform = `scaleX(${LDS.p.toFixed(3)})`; if (t) t.textContent = Math.round(LDS.p * 100) + '%'; }
+function ldsShow(label, p) {
+  const el = $('loading'); if (!el) return;
+  clearTimeout(LDS.hideT); if (el.hidden || el.classList.contains('out')) LDS.p = 0;
+  el.hidden = false; el.classList.remove('out');
+  if (label) $('ldtxt').textContent = label;
+  $('ldtip').innerHTML = `<b>Tip</b> ${esc(ldsTip())}`;
+  ldsSet(p === undefined ? LDS.p : p);
+}
+function ldsHide(now) {
+  const el = $('loading'); if (!el || el.hidden) return; clearTimeout(LDS.hideT);
+  if (now) { el.hidden = true; el.classList.remove('out'); return; }
+  el.classList.add('out'); LDS.hideT = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 450);
+}
+function ldsBoot() {
+  if (LDS.boot) return LDS.boot;
+  const t0 = performance.now(); let pc = 0, sh = 0;
+  ldsShow('Waking the Ash', 0.08);
+  const tick = () => ldsSet(0.08 + 0.6 * pc + 0.32 * sh);
+  const pre = new Promise(res => {
+    let r = null;
+    try {
+      // skipped in headless runs (SwiftShader: 30-80 s of compiles; GFX.env.headless covers --dump-dom and webdriver
+      // runs, whose harnesses call it themselves when they want it) and when window.AOM_GFX_PRECOMPILE === false
+      const skip = window.AOM_GFX_PRECOMPILE === false || !!(typeof GFX !== 'undefined' && GFX && GFX.env && GFX.env.headless);
+      if (typeof GFX === 'undefined' || !GFX || typeof GFX.precompileAll !== 'function' || skip) { setTimeout(() => { pc = 1; tick(); res(); }, 300); return; }
+      r = GFX.precompileAll((a, b) => { pc = clamp(b ? a / b : +a || 0, 0, 1); tick(); });
+    } catch (e) { console.warn('[loading] precompile', e); res(); return; }
+    if (r && typeof r.then === 'function') r.then(() => { pc = 1; tick(); res(); }, err => { console.warn('[loading] precompile', err); res(); });
+    else { pc = 1; tick(); res(); }
+  });
+  const idx = new Promise(res => {
+    const tot = typeof SHEET_INDEX_FILES !== 'undefined' ? SHEET_INDEX_FILES.length : 1;
+    const poll = () => { if (typeof SHEETS === 'undefined' || SHEETS.indexReady) { sh = 1; tick(); res(); return; } sh = clamp(1 - SHEETS.indexLeft / tot, 0, 1); tick(); setTimeout(poll, 60); };
+    poll();
+  });
+  const cap = new Promise(res => setTimeout(() => { LDS.timedOut = true; res(); }, 6000));
+  LDS.boot = Promise.race([Promise.all([pre, idx]), cap]).then(() => {
+    LDS.done = true; LDS.ms = Math.round(performance.now() - t0); ldsSet(1);
+    if (!LDS.entering) setTimeout(() => { if (!LDS.entering) ldsHide(!!started); }, started ? 0 : 160);
+  });
+  return LDS.boot;
+}
+// fn runs once the boot work is done (straight away when it is)
+function ldsGate(fn) { if (LDS.done || !LDS.boot) { fn(); return; } ldsShow(); LDS.boot.then(fn); }
+// A short loading fade over fn (the map build of New / Continue), out once the world can be shown.
+function ldsEnter(fn) {
+  LDS.entering = true; ldsShow('Entering Midgard', 0.15);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try { fn(); } catch (e) { console.error(e); showErr(e); }
+    ldsSet(0.7); const t0 = performance.now();
+    const wait = () => {
+      const pend = typeof GFX !== 'undefined' && GFX && GFX.load && GFX.load.pending, el = performance.now() - t0;
+      if (pend && el < 4000) { ldsSet(0.7 + 0.28 * Math.min(1, el / 1600)); requestAnimationFrame(wait); return; }
+      ldsSet(1); LDS.entering = false; setTimeout(() => ldsHide(), 140);
+    };
+    requestAnimationFrame(wait);
+  }));
+}
+
+/* =========================================================
+   Polish round (P5): Options window. One window (WIN.options), six tabs (UI.optTab): Graphics (presets, auto,
+   anime effects, reduce effects), Camera (hbCamHTML), Controls (control style, touch controls, key rebinding,
+   gamepad: optControlsHTML), Audio (AUDIO.settings sliders and mute, js/audio.js; without it the old sound switch),
+   Gameplay (tips, dialogue text speed) and About (version, How to Play, the Codex). Opened by Alt+O, the HUD menu,
+   the Loadout menu, Help and the title screen; 'keys' (Alt+K) opens it on Controls. Keyboard / pad: the arrows move
+   (hbKbKey and its data-nav), Enter chooses, left / right move a slider, Q / E, [ / ] or LB / RB change tab.
+   ========================================================= */
+const OPT_TABS = [['graphics', 'Graphics'], ['camera', 'Camera'], ['controls', 'Controls'], ['audio', 'Audio'], ['gameplay', 'Gameplay'], ['about', 'About']];
+const OPT_CODEX = 'https://claude.ai/artifact/BSg1hbeEavbNXHb6FmZGmv';
+function optAlias(id) { if (id === 'keys') { UI.optTab = 'controls'; id = 'options'; } if (id === 'options') { UI.kbFoc = 't:' + (UI.optTab || 'graphics'); UI.kbCap = null; } return id; }   // focus starts on the active tab
+// a toggle row: attr is the button's action (data-opt="reduce", data-act="gfxauto"); nav its data-nav key
+const optRow = (attr, nav, on, label, sub, dis) => `<button class="kb-row cam-row opt-row" ${attr} data-nav="${nav}"${dis ? ' disabled' : ''}><span>${label}${sub ? `<small class="cam-sub">${sub}</small>` : ''}</span><b class="cam-tog${on ? ' on' : ''}">${on ? 'On' : 'Off'}</b></button>`;
+const optPick = (list, cur, act, nav) => `<div class="tabs opt-pick">${list.map(([k, l]) => `<button class="btn${cur === k ? ' on' : ''}" ${act(k)} data-nav="${nav}${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+const OPT_PANE = {
+  graphics() {
+    const G = typeof GFX !== 'undefined' && GFX && GFX.setQuality ? GFX : null, red = optReduce();
+    let h = '';
+    if (G) h += `<div class="sec">Quality</div>${optPick([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], G.quality, q => `data-act="gfxq:${q}"`, 'q:')}`
+      + `<div class="cam-set">${optRow('data-act="gfxauto"', 'a:auto', !!G.auto, 'Auto quality', 'Lowers the render scale and effects when frames run slow, raises them again when there is room')}</div>`
+      + `<p class="muted opt-info" id="gfxinfo">${gfxInfoText()}</p>`;
+    h += `<div class="sec">Effects</div><div class="cam-set">`
+      + optRow('data-opt="reduce"', 'o:reduce', red, 'Reduce effects', `Anime effects and impact flashes off, light weather, no screen shake${PRM.v ? ' · your system asks for reduced motion' : ''}`)
+      + (G ? optRow('data-act="gfxanime"', 'a:anime', !red && G.animeFx !== false, 'Anime combat effects', red ? 'Off while Reduce effects is on' : 'After-images, slash cuts, speed lines and impact frames', red) : '')
+      + `</div><p class="muted opt-note">Low is for phones and old laptops; Ultra wants a strong graphics card. Everything here is remembered in this browser.</p>`;
+    return h;
+  },
+  camera() { return hbCamHTML() || '<p class="muted">Camera settings come with the controls file (js/controls.js).</p>'; },
+  controls() {
+    const act = isAction(), tm = OPT.touch || 'auto';
+    return `<div class="sec">Control style</div>${optPick([['action', 'Action (keyboard, pad)'], ['classic', 'Classic (mouse)']], act ? 'action' : 'classic', k => `data-act="ctrl:${k}"`, 'm:')}`
+      + `<div class="sec">Touch controls <span class="muted" style="font-weight:400">· ${touchDevice() ? 'this screen takes touch' : 'Auto shows them on touch screens'}</span></div>${optPick([['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], tm, k => `data-opt="touch:${k}"`, 'o:touch-')}`
+      + `<div class="sec">Keys</div>${optControlsHTML()}`;
+  },
+  audio() {
+    const A = typeof AUDIO !== 'undefined' && AUDIO && AUDIO.settings ? AUDIO : null;
+    if (!A) return `<div class="sec">Sound</div><div class="cam-set">${optRow('data-opt="sfxon"', 'o:sfxon', !!Sfx.on, 'Sound', `Press ${kc('M')} to switch it on or off at any time`)}</div><p class="muted opt-note">Music and per-channel volume come with the audio engine (js/audio.js).</p>`;
+    const S = A.settings, rng = (k, label) => { const v = Math.round((+S[k] || 0) * 100); return `<label class="kb-row cam-row cam-rl opt-rl" data-nav="v:${k}"><span>${label}</span><input type="range" class="cam-rng opt-rng" data-aud="${k}" min="0" max="100" step="5" value="${v}" aria-label="${label} volume"><em data-audv="${k}">${v}%</em></label>`; };
+    return `<div class="sec">Volume</div><div class="cam-set">${rng('master', 'Master')}${rng('music', 'Music')}${rng('sfx', 'Effects')}${rng('ambient', 'Ambience')}</div>`
+      + `<div class="sec">Sound</div><div class="cam-set">${optRow('data-opt="mute"', 'o:mute', !!S.muted, 'Mute everything', `${kc('M')} mutes and unmutes at any time`)}</div>`
+      + `<div class="row opt-links"><button class="btn" data-opt="test" data-nav="o:test">Play a test sound</button></div>`
+      + '<p class="muted opt-note">Sound starts after your first click or key press (a browser rule) and pauses while the tab is hidden.</p>';
+  },
+  gameplay() {
+    const tips = store('aom-tips') !== '0', sp = OPT.text || 'fast';
+    return `<div class="sec">Tips</div><div class="cam-set">${optRow('data-act="tuttips"', 'a:tips', tips, 'Show tips', 'Short cards the first time something new comes up')}</div>`
+      + `<div class="sec">Dialogue text</div>${optPick([['instant', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal']], sp, k => `data-opt="text:${k}"`, 'o:text-')}`
+      + `<p class="muted opt-note">How quickly conversations write themselves out. A click, ${kc('Enter')} or ${kc('Space')} shows the rest at once.</p>`
+      + `<div class="sec">Save</div><p class="muted opt-note" style="margin-top:0">Playing slot ${SAVESLOT.cur} of 3. Progress is saved at every Waystone and map change; the title screen's Load game switches heroes.</p>`;
+  },
+  about() {
+    return `<div class="opt-about"><div class="opt-logo">Ashes of Midgard</div><p class="muted">A dark Norse action RPG in the spirit of Ragnarok Online. Single-player, in your browser.</p>`
+      + `<div class="drow"><span>Version</span><b>${esc(aomVersion())}</b></div><div class="drow"><span>Save slot</span><b>${SAVESLOT.cur} of 3</b></div><div class="drow"><span>Options</span><b>Alt+O · Esc menu</b></div>`
+      + `<div class="row opt-links"><button class="btn" data-win="help" data-nav="o:help">How to Play</button><a class="btn" href="${OPT_CODEX}" target="_blank" rel="noopener" data-nav="o:codex">Midgard Codex ↗</a></div>`
+      + '<p class="muted opt-note">Every sprite, model and portrait was built from scratch in Blender with Python; the music and sounds are generated. three.js draws the world.</p></div>';
+  },
+};
+RENDER.options = function () {
+  const t = OPT_PANE[UI.optTab] ? UI.optTab : (UI.optTab = 'graphics');
+  return `<div class="tabs opt-tabs" role="tablist">${OPT_TABS.map(([k, l]) => `<button class="btn${k === t ? ' on' : ''}" data-opt="tab:${k}" data-nav="t:${k}" role="tab" aria-selected="${k === t}">${l}</button>`).join('')}</div><div class="opt-pane opt-${t}">${OPT_PANE[t]()}</div>`;
+};
+// Help keeps a quick row (the presets, auto quality and its readout) and the way to everything else.
+function optHelpHTML() {
+  const G = typeof GFX !== 'undefined' && GFX && GFX.setQuality ? GFX : null;
+  return '<div class="sec">Quick settings</div>'
+    + (G ? `<div class="tabs">${['low', 'medium', 'high', 'ultra'].map(q => `<button class="btn ${G.quality === q ? 'on' : ''}" data-act="gfxq:${q}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}<button class="btn ${G.auto ? 'on' : ''}" data-act="gfxauto">${G.auto ? '☑' : '☐'} Auto quality</button></div><p class="muted" id="gfxinfo" style="font-size:11px;margin:0 0 4px">${gfxInfoText()}</p>` : '')
+    + `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-win="options">All options<kbd>Alt+O</kbd></button><button class="btn" data-kb="!ov">Show the controls card</button><button class="btn" data-win="loadout">Loadout</button></div>`;
+}
+function optAct(a) {
+  const [k, v] = a.split(':'), A = typeof AUDIO !== 'undefined' && AUDIO && AUDIO.settings ? AUDIO : null;
+  if (k === 'tab') { UI.optTab = OPT_PANE[v] ? v : 'graphics'; UI.kbFoc = 't:' + UI.optTab; UI.kbCap = null; const bd = $('w-options') && $('w-options').querySelector('.bd'); renderWin('options'); if (bd) bd.scrollTop = 0; return; }
+  if (k === 'reduce') { optSet('reduce', !optReduce()); log(`Reduce effects ${optReduce() ? 'on' : 'off'}.`, 'sys'); return; }
+  if (k === 'text') { optSet('text', v); return; }
+  if (k === 'touch') { optSet('touch', v); return; }
+  if (k === 'sfxon') { Sfx.on = !Sfx.on; store('aom-sound', Sfx.on ? 'on' : 'off'); Sfx.unlock(); }
+  if (k === 'mute' && A && typeof A.setSetting === 'function') { try { A.setSetting('muted', !A.settings.muted); } catch (e) { console.warn(e); } }
+  if (k === 'test' && A) { try { const ids = typeof A.ids === 'function' ? A.ids() : null, s = ids && ids.sfx ? [].concat(ids.sfx) : []; A.play(['levelup', 'level_up', 'coin', 'pickup'].find(x => s.includes(x)) || 'ui_open'); } catch (e) { console.warn(e); } }
+  optRerender();
+}
+function optTabKey(e) {
+  if (!e || e.altKey || e.ctrlKey || e.metaKey || UI.kbCap) return false;
+  const c = e.code, d = c === 'BracketRight' || c === 'PageDown' || c === 'KeyE' ? 1 : c === 'BracketLeft' || c === 'PageUp' || c === 'KeyQ' ? -1 : 0;
+  if (!d) return false; if (e.repeat) return true;
+  const i = OPT_TABS.findIndex(t => t[0] === UI.optTab), n = OPT_TABS.length;
+  Sfx.click(); optAct('tab:' + OPT_TABS[(Math.max(0, i) + d + n) % n][0]); return true;
+}
+// Enter on a focused row that hbKbKey does not know: click it (tabs, toggles, pickers, links)
+function optNavOK(bd, f) { const el = f && [...bd.querySelectorAll('[data-nav]')].find(x => x.dataset.nav === f); if (el && !el.disabled && (el.tagName === 'BUTTON' || el.tagName === 'A')) el.click(); }
+// left / right on a focused volume slider
+function optNudge(bd, f, dir) {
+  if (!f || !f.startsWith('v:')) return false;
+  const row = [...bd.querySelectorAll('[data-nav]')].find(x => x.dataset.nav === f), r = row && row.querySelector('input[type=range]'); if (!r) return false;
+  r.value = clamp(+r.value + dir * 10, +r.min, +r.max); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); return true;
+}
+addEventListener('input', e => {
+  const r = e.target; if (!r || !r.classList || !r.classList.contains('opt-rng')) return;
+  const k = r.dataset.aud, v = clamp(+r.value / 100, 0, 1);
+  if (typeof AUDIO !== 'undefined' && AUDIO && typeof AUDIO.setSetting === 'function') { try { AUDIO.setSetting(k, v); } catch (err) { console.warn(err); } }
+  const em = r.parentNode && r.parentNode.querySelector(`[data-audv="${k}"]`); if (em) em.textContent = Math.round(v * 100) + '%';
+});
+// Clicks in the Options window (capture phase, ahead of the game's handler); before a game starts (the title
+// screen) the frame loop does not re-render windows, so a click there re-renders the open ones itself.
+$('game').addEventListener('click', e => {
+  const o = e.target.closest('[data-opt]');
+  if (o && !o.disabled) { e.stopPropagation(); Sfx.click(); const f = o.dataset.nav; if (f) UI.kbFoc = f; optAct(o.dataset.opt); return; }
+  if (e.target.closest('#dtext') && dlgTwSkip()) { e.stopPropagation(); return; }
+  if (!started && e.target.closest('.win')) setTimeout(() => { for (const id in UI.open) if (UI.open[id]) renderWin(id); }, 0);
+}, true);
+
+/* ---------- Dialogue text speed (OPT.text): the words of a line fade in one after another ----------
+   Only for a person playing (UI.human): scripted runs keep the instant text. The words are wrapped in spans with a
+   staggered animation delay (pure CSS, no timer), so textContent stays the whole line from the start. A click on
+   the text, Enter or Space shows the rest at once (dlgTwSkip); the option buttons work all along. */
+const DLGT = { end: 0 };
+function dlgReveal(dt) {
+  dt.classList.remove('tw', 'twdone'); DLGT.end = 0;
+  const sp = OPT.text || 'fast'; if (sp === 'instant' || !UI.human || optReduce()) return;
+  const cps = sp === 'normal' ? 42 : 110; let i = 0;
+  const walk = node => {
+    for (const c of [...node.childNodes]) {
+      if (c.nodeType === 3) {
+        const f = document.createDocumentFragment();
+        for (const w of c.textContent.split(/(\s+)/)) { if (!w) continue; if (/^\s+$/.test(w)) { f.appendChild(document.createTextNode(w)); i++; continue; } const s = document.createElement('span'); s.className = 'tw-w'; s.style.animationDelay = Math.min(i / cps, 4).toFixed(3) + 's'; s.textContent = w; f.appendChild(s); i += w.length; }
+        c.replaceWith(f);
+      } else if (c.nodeType === 1 && !c.classList.contains('nm')) walk(c);
+    }
+  };
+  walk(dt); dt.classList.add('tw'); DLGT.end = performance.now() + Math.min(i / cps, 4) * 1000 + 200;
+}
+function dlgTwSkip() { const dt = $('dtext'); if (!dt || !dt.classList.contains('tw') || dt.classList.contains('twdone') || performance.now() > DLGT.end) return false; dt.classList.add('twdone'); return true; }
+
+/* =========================================================
+   Polish round (P5): touch controls. On a touch screen (OPT.touch 'auto'; 'on' / 'off' force it) the HUD grows a
+   floating stick in the lower left (CTRL.touch feeds moveInput in js/action.js) and a thumb cluster on the right:
+   Attack (hold for a heavy blow), Jump, Dodge, Talk, skills 1-4, items 1-2 and the camera turn (tap: 45°, hold:
+   turn). Both sit above the dock (--tdock, measured), which on touch screens keeps only the vitals: the skill bar
+   and the item slots live in the cluster. Everything calls the same functions as the keys (ctlPress, useItemSlot,
+   actInteract, camTurnKey), so buffering, cooldowns and the tutorial events work the same.
+   ========================================================= */
+const TOUCH = { on: false, id: -1, ox: 0, oy: 0, hold: 0, heavy: false, sig: '', lay: 0 };
+function touchDevice() { try { return (navigator.maxTouchPoints || 0) > 0 && !!(window.matchMedia && (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches)); } catch (e) { return false; } }
+function touchSet(force) {
+  const m = OPT.touch || 'auto', on = force !== undefined ? !!force : m === 'on' || (m === 'auto' && touchDevice());
+  TOUCH.on = on; const el = $('touch'); if (el) el.hidden = !on; $('hud').classList.toggle('touch', on);
+  if (!on) touchStickEnd(); TOUCH.sig = ''; touchLayout();
+}
+function touchLayout() {
+  if (!TOUCH.on) return; const d = $('dock'), h = $('hud');
+  const dh = d ? d.getBoundingClientRect().height / UIZ : 60; h.style.setProperty('--tdock', Math.round(dh + 14) + 'px');
+}
+function touchStickPos(x, y) { const b = $('tstick').querySelector('.ts-base'); b.style.left = x + 'px'; b.style.top = y + 'px'; }
+function touchStickDown(e) {
+  if (TOUCH.id >= 0 || !started) return; e.preventDefault(); e.stopPropagation();
+  const z = $('tstick'); try { z.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+  const r = z.getBoundingClientRect(); TOUCH.id = e.pointerId; TOUCH.ox = e.clientX; TOUCH.oy = e.clientY;
+  touchStickPos((e.clientX - r.left) / UIZ, (e.clientY - r.top) / UIZ); z.classList.add('on'); Sfx.unlock(); touchStickMove(e);
+}
+function touchStickMove(e) {
+  if (e.pointerId !== TOUCH.id) return; e.preventDefault();
+  const R = 46 * UIZ, dx = e.clientX - TOUCH.ox, dy = e.clientY - TOUCH.oy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1, x = dx * k / R, y = dy * k / R;
+  CTRL.touch = Math.hypot(x, y) > 0.2 ? { x, y } : null;
+  $('tstick').querySelector('.ts-nub').style.transform = `translate(${(dx * k / UIZ).toFixed(1)}px,${(dy * k / UIZ).toFixed(1)}px)`;
+}
+function touchStickEnd(e) {
+  if (e && e.pointerId !== TOUCH.id) return; TOUCH.id = -1; if (typeof CTRL !== 'undefined') CTRL.touch = null;
+  const z = $('tstick'); if (!z) return; z.classList.remove('on'); z.querySelector('.ts-nub').style.transform = ''; const b = z.querySelector('.ts-base'); b.style.left = b.style.top = '';
+}
+function touchBtn(e, down) {
+  const b = e.target.closest && e.target.closest('[data-tch]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+  b.classList.toggle('dn', down); if (down) { Sfx.unlock(); try { b.setPointerCapture(e.pointerId); } catch (err) { /* */ } }
+  if (!started || !P) return;
+  const [k, v] = b.dataset.tch.split(':');
+  if (k === 'cam') { if (typeof camTurnKey === 'function') camTurnKey(+v, down); return; }
+  if (k === 'light' && !down) { clearTimeout(TOUCH.hold); if (TOUCH.heavy) { TOUCH.heavy = false; if (CTRL.buf && CTRL.buf.kind === 'heavy') CTRL.buf.release = true; else if (typeof actHeavyRelease === 'function') actHeavyRelease(); } return; }
+  if (!down || P.dead || !$('dialog').hidden || (typeof TRAVEL !== 'undefined' && TRAVEL.lock)) return;
+  switch (k) {
+    case 'light': ctlPress('light'); clearTimeout(TOUCH.hold); TOUCH.hold = setTimeout(() => { if (b.classList.contains('dn')) { TOUCH.heavy = true; ctlPress('heavy'); } }, 420); break;
+    case 'jump': ctlPress('jump'); break;
+    case 'dodge': ctlPress('dodge'); break;
+    case 'interact': actInteract(); break;
+    case 'skill': ctlPress('skill', +v + (CTRL.page2 ? 4 : 0)); break;
+    case 'item': useItemSlot(+v); break;
+  }
+}
+// Icons and cooldowns on the skill and item buttons (only when something changed)
+function touchFrame() {
+  if (!TOUCH.on || !started || !P) return;
+  if (++TOUCH.lay % 60 === 0) touchLayout();
+  const ss = hbSS(), is = hbIS(), pg = CTRL.page2 ? 4 : 0;
+  const sk = [0, 1, 2, 3].map(i => { const id = ss[i + pg]; return id && SKILLS[id] ? [id, P.cd && P.cd[id] > 0 ? Math.ceil(P.cd[id]) : 0] : null; });
+  const it = [0, 1].map(i => { const id = is[i]; return id && ITEMS[id] ? [id, countItem(id)] : null; });
+  const sig = JSON.stringify([sk, it]); if (sig === TOUCH.sig) return; TOUCH.sig = sig;
+  sk.forEach((s, i) => { const b = $('touch').querySelector(`[data-tch="skill:${i}"]`); if (b) { b.innerHTML = s ? skillTile(s[0]) + (s[1] ? `<i class="tb-cd">${s[1]}</i>` : '') : `<i class="tb-k">S${i + 1}</i>`; b.classList.toggle('cd', !!(s && s[1])); b.setAttribute('aria-label', s ? SKILLS[s[0]].name : 'Empty skill slot ' + (i + 1)); } });
+  it.forEach((s, i) => { const b = $('touch').querySelector(`[data-tch="item:${i}"]`); if (b) { b.innerHTML = s ? `<img src="${itemIconURL(s[0])}" alt="" draggable="false"><i class="tb-n">${s[1]}</i>` : `<i class="tb-k">${i + 1}</i>`; b.classList.toggle('none', !!(s && !s[1])); b.setAttribute('aria-label', s ? ITEMS[s[0]].name : 'Empty item slot ' + (i + 1)); } });
+}
+(function () {
+  const t = $('touch'); if (!t) return;
+  t.addEventListener('pointerdown', e => { if (e.target.closest('#tstick')) touchStickDown(e); else touchBtn(e, true); });
+  t.addEventListener('pointermove', e => { if (e.pointerId === TOUCH.id) touchStickMove(e); });
+  const up = e => { if (e.pointerId === TOUCH.id) touchStickEnd(e); else touchBtn(e, false); };
+  t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up); t.addEventListener('lostpointercapture', e => { if (e.pointerId === TOUCH.id) touchStickEnd(e); else { const b = e.target.closest && e.target.closest('[data-tch]'); if (b && b.classList.contains('dn')) touchBtn(e, false); } });
+  t.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('resize', () => { touchSet(); });
+})();
+
 function intro(done) {
   const el = $('story'); el.hidden = false; $('title').hidden = true;
   const lines = ['Before the end, there were nine realms on the branches of Yggdrasil.', 'Then Surtr’s herald climbed up out of Muspelheim, crowned himself the Ashen King, and set the roots of the World Tree on fire.', 'The gods did not answer. The Valkyries did not come. Hel’s gate burned, and the dead stopped staying dead.', 'You died in the Ash.', 'The Tree would not take you.'];
@@ -1952,8 +2432,9 @@ function frame(now) {
   try {
     if (started) hover = pickAt(mouse.x, mouse.y);
     update(dt);
+    optShake();   // polish round: reduce effects stops the screen shake (gfx-world reads SHAKE in render)
     render(dt);
-    if (started) { renderHUD(); if (UI.dirty) renderAll(); worldUIFrame(dt); }   // UI round 10: minimap layers, door prompt, regions
+    if (started) { renderHUD(); if (UI.dirty) renderAll(); worldUIFrame(dt); if (TOUCH.on) touchFrame(); }   // UI round 10: minimap layers, door prompt, regions
     setCursor(hover ? (hover.kind === 'mob' ? 'atk' : hover.kind === 'drop' ? 'pick' : 'talk') : DP.hov ? 'talk' : 'def');   // UI round 11: a hovered door
   } catch (err) { console.error(err); showErr(err); }
 }
@@ -2360,6 +2841,7 @@ function boot(data) {
   resize();
   P = newPlayer('Unkindled', '#b9b3a8'); resetRuntime(); calcStats();
   map = genMap('emberhold'); P.x = 18.5; P.y = 20.5; spawnAll(); enterWorld(); setScreenParts();
+  touchSet(); ldsBoot();   // polish round: touch controls on touch screens; the boot loading screen (shader precompile, sprite indexes)
   if (data && data.save) { try { applySave(JSON.parse(data.save)); startGame(false); } catch (e) { showTitle(); } }
   else showTitle();
   requestAnimationFrame(frame);
@@ -3397,7 +3879,7 @@ const TUTUI = (function () {
       + row('slots', 'Loadout', 'Put your skills and potions on the keys you like.', go('loadout', 'Loadout'))
       + row('map', 'World Map', 'Every realm, its level range and the Waystones you can travel to.', go('worldmap', 'World Map'))
       + row('book', 'Midgard Codex', 'Monsters, drops, maps and quests, all in one wiki.', `<a class="btn" href="${CODEX}" target="_blank" rel="noopener">Open ↗</a>`)
-      + row('gear', 'Options', 'Controls, camera, graphics and tips live in Help.', go('help', 'Options'))
+      + row('gear', 'Options', 'Graphics, sound, camera, keys and tips: Alt+O, or the menu.', go('options', 'Options'))
       + `<div class="tm-f"><button class="btn big" data-act="tutok">Onward ${kc('Enter')}</button></div></div>`;
   }
   function whatsNext() { own(); openMod('next'); }

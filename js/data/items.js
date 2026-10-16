@@ -14,8 +14,8 @@ for (const c in CLASSES) for (const wt of CLASSES[c].weapons || []) (WJOBS[wt] =
 const WNAME = { dagger: 'Dagger', sword: 'Sword', rod: 'Rod', bow: 'Bow', mace: 'Mace',
   spear: 'Spear', twohand: 'Two-Hand Sword', staff: 'Staff', book: 'Book', lute: 'Lute', whip: 'Whip', knuckle: 'Knuckle' };
 // Base attacks per second before AGI/DEX (1 / seconds per swing).
-const WSPEED = { fist: 1.0, dagger: 1.15, sword: 0.95, rod: 0.8, bow: 0.9, mace: 0.9,
-  spear: 0.85, twohand: 0.78, staff: 0.75, book: 0.95, lute: 0.9, whip: 0.95, knuckle: 1.2 };
+const WSPEED = { fist: 1.0, dagger: 1.15, sword: 0.95, rod: 0.8, bow: 0.9, mace: 0.82,
+  spear: 0.92, twohand: 0.78, staff: 0.75, book: 0.95, lute: 0.9, whip: 0.95, knuckle: 0.75 };
 // Attack reach in cells (bows: 5 + Vulture's Eye). Anything missing uses 1.6.
 const WRANGE = { spear: 2.3, twohand: 1.9, whip: 2.8, lute: 2.6, knuckle: 1.4 };
 const TWOHANDED = ['bow', 'twohand', 'staff'];            // no shield with these
@@ -53,34 +53,34 @@ ITEMS.shard_blood = { id: 'shard_blood', name: 'Rune-Shard of Blood', type: 'key
 ITEMS.shard_moon = { id: 'shard_moon', name: 'Rune-Shard of the Moon', type: 'key', icon: 'shard', color: '#a8d0ff', desc: 'One third of the Rune of Binding. It casts a shadow even in the dark.' };
 ITEMS.shard_oath = { id: 'shard_oath', name: 'Rune-Shard of the Oath', type: 'key', icon: 'shard', color: '#e8d890', desc: 'One third of the Rune of Binding. It is heavier than it should be.' };
 
-weap('knife', 'Knife', 'dagger', 17, 0, 1, 50, 1); weap('cutter', 'Cutter', 'dagger', 30, 0, 8, 1250, 1); weap('main_gauche', 'Main Gauche', 'dagger', 43, 0, 15, 2400, 1); weap('stiletto', 'Stiletto', 'dagger', 58, 0, 24, 4800, 1);
-weap('sword', 'Sword', 'sword', 25, 0, 1, 100, 1); weap('falchion', 'Falchion', 'sword', 49, 0, 10, 1500, 1); weap('blade', 'Blade', 'sword', 62, 0, 18, 2900, 1); weap('katana', 'Katana', 'sword', 84, 0, 26, 5500, 1); weap('claymore', 'Claymore', 'sword', 125, 0, 34, 9000, 0);
-weap('rod', 'Rod', 'rod', 15, 20, 1, 50, 1); weap('wand', 'Wand', 'rod', 25, 40, 12, 2000, 1); weap('arc_wand', 'Arc Wand', 'rod', 30, 65, 22, 4500, 1); weap('staff', 'Runic Staff', 'rod', 40, 95, 32, 8500, 0);
-weap('bow', 'Bow', 'bow', 15, 0, 1, 100, 1); weap('composite_bow', 'Composite Bow', 'bow', 29, 0, 10, 1500, 1); weap('great_bow', 'Great Bow', 'bow', 50, 0, 18, 3000, 1); weap('crossbow', 'Crossbow', 'bow', 70, 0, 26, 5500, 1); weap('arbalest', 'Arbalest', 'bow', 100, 0, 34, 9500, 0);
-weap('club', 'Club', 'mace', 23, 0, 1, 60, 1); weap('mace', 'Mace', 'mace', 37, 0, 10, 1400, 1); weap('morning_star', 'Morning Star', 'mace', 60, 0, 20, 3500, 1); weap('flail', 'Flail', 'mace', 90, 0, 30, 7500, 0);
+weap('knife', 'Knife', 'dagger', 17, 0, 1, 50, 1); weap('cutter', 'Cutter', 'dagger', 30, 0, 8, 1250, 1); weap('main_gauche', 'Main Gauche', 'dagger', 43, 0, 15, 2400, 1); weap('stiletto', 'Stiletto', 'dagger', 58, 0, 24, 5500, 1);
+weap('sword', 'Sword', 'sword', 25, 0, 1, 100, 1); weap('falchion', 'Falchion', 'sword', 49, 0, 10, 1500, 1); weap('blade', 'Blade', 'sword', 62, 0, 18, 2900, 1); weap('katana', 'Katana', 'sword', 84, 0, 26, 6300, 1); weap('claymore', 'Claymore', 'sword', 125, 0, 34, 9000, 0);
+weap('rod', 'Rod', 'rod', 15, 20, 1, 50, 1); weap('wand', 'Wand', 'rod', 25, 40, 12, 2000, 1); weap('arc_wand', 'Arc Wand', 'rod', 30, 65, 22, 5200, 1); weap('staff', 'Runic Staff', 'rod', 40, 95, 32, 8500, 0);
+weap('bow', 'Bow', 'bow', 15, 0, 1, 100, 1); weap('composite_bow', 'Composite Bow', 'bow', 29, 0, 10, 1500, 1); weap('great_bow', 'Great Bow', 'bow', 50, 0, 18, 3000, 1); weap('crossbow', 'Crossbow', 'bow', 70, 0, 26, 6300, 1); weap('arbalest', 'Arbalest', 'bow', 100, 0, 34, 9500, 0);
+weap('club', 'Club', 'mace', 23, 0, 1, 60, 1); weap('mace', 'Mace', 'mace', 37, 0, 10, 1400, 1); weap('morning_star', 'Morning Star', 'mace', 60, 0, 20, 3500, 1); weap('flail', 'Flail', 'mace', 90, 0, 30, 8600, 0);
 arm('cotton_shirt', 'Cotton Shirt', 'body', 1, 0, 1, 10, 1); arm('adventurer_suit', 'Adventurer’s Suit', 'body', 3, 0, 5, 400, 1); arm('padded_armor', 'Padded Armor', 'body', 5, 0, 12, 1500, 1);
-arm('silk_robe', 'Silk Robe', 'body', 3, 10, 12, 1600, 1); arm('chain_mail', 'Chain Mail', 'body', 8, 0, 20, 3500, 1, ['swordsman', 'acolyte']); arm('ashen_coat', 'Ashen Coat', 'body', 7, 3, 24, 4200, 1);
-arm('mage_coat', 'Runecloth Coat', 'body', 5, 15, 30, 8000, 1, ['mage', 'acolyte']); arm('full_plate', 'Full Plate', 'body', 12, 0, 32, 9000, 0, ['swordsman']);
-arm('bandana', 'Bandana', 'head', 1, 0, 1, 50, 0); arm('cap', 'Cap', 'head', 3, 0, 10, 1000, 1); arm('circlet', 'Circlet', 'head', 1, 5, 14, 1400, 1, null, { bonus: { int: 1 } }); arm('helm', 'Helm', 'head', 6, 0, 24, 4000, 1, ['swordsman', 'acolyte']);
-arm('guard', 'Guard', 'shield', 3, 0, 1, 500, 1); arm('buckler', 'Buckler', 'shield', 4, 0, 14, 1600, 1); arm('shield', 'Shield', 'shield', 7, 0, 26, 5000, 1, ['swordsman', 'acolyte']);
-arm('sandals', 'Sandals', 'boots', 1, 0, 1, 60, 1); arm('shoes', 'Shoes', 'boots', 2, 0, 12, 1000, 1); arm('boots', 'Boots', 'boots', 4, 0, 24, 3000, 1); arm('greaves', 'Greaves', 'boots', 6, 0, 32, 6000, 0, ['swordsman']);
+arm('silk_robe', 'Silk Robe', 'body', 3, 10, 12, 1600, 1); arm('chain_mail', 'Chain Mail', 'body', 8, 0, 20, 3500, 1, ['swordsman', 'acolyte']); arm('ashen_coat', 'Ashen Coat', 'body', 7, 3, 24, 4800, 1);
+arm('mage_coat', 'Runecloth Coat', 'body', 5, 15, 30, 9200, 1, ['mage', 'acolyte']); arm('full_plate', 'Full Plate', 'body', 12, 0, 32, 9000, 0, ['swordsman']);
+arm('bandana', 'Bandana', 'head', 1, 0, 1, 50, 0); arm('cap', 'Cap', 'head', 3, 0, 10, 1000, 1); arm('circlet', 'Circlet', 'head', 1, 5, 14, 1400, 1, null, { bonus: { int: 1 } }); arm('helm', 'Helm', 'head', 6, 0, 24, 4600, 1, ['swordsman', 'acolyte']);
+arm('guard', 'Guard', 'shield', 3, 0, 1, 500, 1); arm('buckler', 'Buckler', 'shield', 4, 0, 14, 1600, 1); arm('shield', 'Shield', 'shield', 7, 0, 26, 5800, 1, ['swordsman', 'acolyte']);
+arm('sandals', 'Sandals', 'boots', 1, 0, 1, 60, 1); arm('shoes', 'Shoes', 'boots', 2, 0, 12, 1000, 1); arm('boots', 'Boots', 'boots', 4, 0, 24, 3400, 1); arm('greaves', 'Greaves', 'boots', 6, 0, 32, 6000, 0, ['swordsman']);
 arm('clip', 'Clip', 'acc', 0, 0, 1, 300, 1); arm('ring', 'Ring', 'acc', 0, 0, 18, 3000, 0, null, { bonus: { str: 2 } }); arm('earring', 'Earring', 'acc', 0, 0, 18, 3000, 0, null, { bonus: { int: 2 } });
 arm('glove', 'Glove', 'acc', 0, 0, 18, 3000, 0, null, { bonus: { dex: 2 } }); arm('brooch', 'Brooch', 'acc', 0, 0, 18, 3000, 0, null, { bonus: { agi: 2 } }); arm('rosary', 'Rosary', 'acc', 0, 3, 18, 3000, 0, null, { bonus: { luk: 2 } });
 
 /* Second-class weapons (tier 2). Sold by Brokkr only to second classes; the racks open by Rune-Shards
    and by level (see RENDER.shop in js/ui.js). */
-weap('spear_t1', 'Spear', 'spear', 98, 0, 28, 6500, 1); weap('pike', 'Pike', 'spear', 124, 0, 33, 9800, 1); weap('partisan', 'Partisan', 'spear', 150, 0, 38, 14000, 0); weap('hel_lance', 'Hel Lance', 'spear', 172, 0, 44, 21000, 0);
-weap('bastard_sword', 'Bastard Sword', 'twohand', 116, 0, 28, 7000, 1); weap('flamberge', 'Flamberge', 'twohand', 146, 0, 33, 10500, 1); weap('zweihander', 'Zweihänder', 'twohand', 178, 0, 38, 15000, 0); weap('jotun_blade', 'Jötunn Blade', 'twohand', 204, 0, 44, 22000, 0);
-weap('oak_staff', 'Oak Staff', 'staff', 40, 105, 28, 6500, 1); weap('seer_staff', 'Seer’s Staff', 'staff', 45, 128, 33, 9800, 1); weap('mimir_staff', 'Staff of Mímir', 'staff', 50, 152, 38, 14000, 0); weap('ash_staff', 'Ashwood Staff', 'staff', 55, 176, 44, 21000, 0);
-weap('rune_book', 'Book of Runes', 'book', 72, 72, 28, 6200, 1); weap('frost_codex', 'Codex of Frost', 'book', 92, 92, 33, 9500, 1); weap('eddic_tome', 'Eddic Tome', 'book', 112, 112, 38, 14000, 0);
-weap('lyre', 'Lyre', 'lute', 92, 0, 28, 6200, 1); weap('tagelharpa', 'Tagelharpa', 'lute', 118, 0, 33, 9600, 1); weap('skaldic_harp', 'Skaldic Harp', 'lute', 142, 0, 38, 14000, 0);
-weap('rope_whip', 'Rope Whip', 'whip', 88, 0, 28, 6000, 1); weap('chain_whip', 'Chain Whip', 'whip', 114, 0, 33, 9400, 1); weap('serpent_lash', 'Serpent Lash', 'whip', 138, 0, 38, 13500, 0);
-weap('waghnak', 'Waghnak', 'knuckle', 90, 0, 28, 6000, 1); weap('iron_knuckles', 'Iron Knuckles', 'knuckle', 116, 0, 33, 9500, 1); weap('garm_claw', 'Claw of Garm', 'knuckle', 142, 0, 38, 14000, 0);
-weap('yew_longbow', 'Yew Longbow', 'bow', 108, 0, 30, 8000, 1, { jobs: ['wolfhunter', 'skald'] }); weap('raven_bow', 'Raven Bow', 'bow', 136, 0, 38, 14000, 0, { jobs: ['wolfhunter', 'skald'] });
+weap('spear_t1', 'Spear', 'spear', 98, 0, 28, 7500, 1); weap('pike', 'Pike', 'spear', 124, 0, 33, 9800, 1); weap('partisan', 'Partisan', 'spear', 150, 0, 38, 14000, 0); weap('hel_lance', 'Hel Lance', 'spear', 172, 0, 44, 21000, 0);
+weap('bastard_sword', 'Bastard Sword', 'twohand', 116, 0, 28, 8000, 1); weap('flamberge', 'Flamberge', 'twohand', 146, 0, 33, 10500, 1); weap('zweihander', 'Zweihänder', 'twohand', 178, 0, 38, 15000, 0); weap('jotun_blade', 'Jötunn Blade', 'twohand', 204, 0, 44, 22000, 0);
+weap('oak_staff', 'Oak Staff', 'staff', 40, 105, 28, 7500, 1); weap('seer_staff', 'Seer’s Staff', 'staff', 45, 128, 33, 9800, 1); weap('mimir_staff', 'Staff of Mímir', 'staff', 50, 152, 38, 14000, 0); weap('ash_staff', 'Ashwood Staff', 'staff', 55, 176, 44, 21000, 0);
+weap('rune_book', 'Book of Runes', 'book', 72, 72, 28, 7100, 1); weap('frost_codex', 'Codex of Frost', 'book', 92, 92, 33, 9500, 1); weap('eddic_tome', 'Eddic Tome', 'book', 112, 112, 38, 14000, 0);
+weap('lyre', 'Lyre', 'lute', 92, 0, 28, 7100, 1); weap('tagelharpa', 'Tagelharpa', 'lute', 118, 0, 33, 9600, 1); weap('skaldic_harp', 'Skaldic Harp', 'lute', 142, 0, 38, 14000, 0);
+weap('rope_whip', 'Rope Whip', 'whip', 88, 0, 28, 6900, 1); weap('chain_whip', 'Chain Whip', 'whip', 114, 0, 33, 9400, 1); weap('serpent_lash', 'Serpent Lash', 'whip', 138, 0, 38, 13500, 0);
+weap('waghnak', 'Waghnak', 'knuckle', 90, 0, 28, 6900, 1); weap('iron_knuckles', 'Iron Knuckles', 'knuckle', 116, 0, 33, 9500, 1); weap('garm_claw', 'Claw of Garm', 'knuckle', 142, 0, 38, 14000, 0);
+weap('yew_longbow', 'Yew Longbow', 'bow', 108, 0, 30, 9200, 1, { jobs: ['wolfhunter', 'skald'] }); weap('raven_bow', 'Raven Bow', 'bow', 136, 0, 38, 14000, 0, { jobs: ['wolfhunter', 'skald'] });
 weap('holy_avenger', 'Holy Avenger', 'sword', 132, 0, 34, 11000, 1, { jobs: ['oathkeeper', 'knight'], bonus: { mdef: 3 } });
 weap('war_hammer', 'War Hammer', 'mace', 128, 20, 34, 11000, 1, { jobs: ['oathkeeper', 'priest', 'monk'] });
 // Tower shields: Oathkeeper only. `sv` = shield sprite variant (art/CONTRACT.md: guard | tower).
-arm('tower_shield', 'Tower Shield', 'shield', 11, 2, 30, 8000, 1, ['oathkeeper'], { sv: 'tower', bonus: { maxhpPct: 4 } });
+arm('tower_shield', 'Tower Shield', 'shield', 11, 2, 30, 9200, 1, ['oathkeeper'], { sv: 'tower', bonus: { maxhpPct: 4 } });
 arm('aegis_of_tyr', 'Aegis of Tyr', 'shield', 15, 6, 38, 15000, 0, ['oathkeeper'], { sv: 'tower', bonus: { maxhpPct: 6, dmgRed: 4 } });
 // Second-class armour
 arm('knight_plate', 'Ash-Knight Plate', 'body', 15, 2, 36, 12500, 1, ['knight', 'oathkeeper']);
@@ -93,16 +93,16 @@ weap('dvergr_seax', 'Dvergr Seax', 'dagger', 104, 0, 46, 26000, 1); weap('dvergr
 weap('dvergr_rod', 'Dvergr Rune-Rod', 'rod', 56, 150, 46, 27000, 1); weap('dvergr_bow', 'Dvergr Longbow', 'bow', 138, 0, 46, 27000, 1); weap('dvergr_hammer', 'Dvergr Warhammer', 'mace', 142, 30, 46, 27000, 1);
 weap('dvergr_spear', 'Dvergr Hewing Spear', 'spear', 196, 0, 46, 29000, 1); weap('dvergr_greatsword', 'Dvergr Greatsword', 'twohand', 232, 0, 46, 30000, 1); weap('dvergr_staff', 'Dvergr Runestaff', 'staff', 62, 200, 46, 29000, 1);
 weap('dvergr_codex', 'Codex of the Dvergar', 'book', 132, 132, 46, 29000, 1); weap('dvergr_lur', 'Dvergr Lur', 'lute', 166, 0, 46, 29000, 1); weap('dvergr_chain', 'Dvergr Chain-Lash', 'whip', 160, 0, 46, 29000, 1); weap('dvergr_knuckles', 'Dvergr Knuckles', 'knuckle', 166, 0, 46, 29000, 1);
-weap('aesir_dirk', 'Aesir Dirk', 'dagger', 128, 0, 54, 42000, 1); weap('aesir_blade', 'Aesir Blade', 'sword', 176, 0, 54, 43000, 1); weap('aesir_wand', 'Aesir Wand', 'rod', 66, 182, 54, 43000, 1);
-weap('aesir_bow', 'Aesir Bow', 'bow', 166, 0, 54, 43000, 1); weap('aesir_mace', 'Aesir Mace', 'mace', 168, 40, 54, 43000, 1); weap('aesir_spear', 'Aesir Spear', 'spear', 226, 0, 54, 46000, 1);
-weap('aesir_greatsword', 'Aesir Greatsword', 'twohand', 262, 0, 54, 47000, 1); weap('aesir_staff', 'Aesir Staff', 'staff', 70, 232, 54, 46000, 1); weap('aesir_tome', 'Aesir Tome', 'book', 154, 154, 54, 46000, 1);
-weap('aesir_harp', 'Aesir Harp', 'lute', 192, 0, 54, 46000, 1); weap('aesir_lash', 'Aesir Lash', 'whip', 186, 0, 54, 46000, 1); weap('aesir_fists', 'Aesir Fists', 'knuckle', 192, 0, 54, 46000, 1);
+weap('aesir_dirk', 'Aesir Dirk', 'dagger', 128, 0, 54, 50400, 1); weap('aesir_blade', 'Aesir Blade', 'sword', 176, 0, 54, 51600, 1); weap('aesir_wand', 'Aesir Wand', 'rod', 66, 182, 54, 51600, 1);
+weap('aesir_bow', 'Aesir Bow', 'bow', 166, 0, 54, 51600, 1); weap('aesir_mace', 'Aesir Mace', 'mace', 168, 40, 54, 51600, 1); weap('aesir_spear', 'Aesir Spear', 'spear', 226, 0, 54, 55200, 1);
+weap('aesir_greatsword', 'Aesir Greatsword', 'twohand', 262, 0, 54, 56400, 1); weap('aesir_staff', 'Aesir Staff', 'staff', 70, 232, 54, 55200, 1); weap('aesir_tome', 'Aesir Tome', 'book', 154, 154, 54, 55200, 1);
+weap('aesir_harp', 'Aesir Harp', 'lute', 192, 0, 54, 55200, 1); weap('aesir_lash', 'Aesir Lash', 'whip', 186, 0, 54, 55200, 1); weap('aesir_fists', 'Aesir Fists', 'knuckle', 192, 0, 54, 55200, 1);
 arm('dvergr_mail', 'Dvergr Mail', 'body', 17, 3, 46, 24000, 1, ['swordsman', 'acolyte']); arm('frostweave_robe', 'Frostweave Robe', 'body', 8, 24, 46, 24000, 1, ['mage', 'acolyte'], { bonus: { int: 2 } });
 arm('wyrmhide_coat', 'Wyrmhide Coat', 'body', 13, 8, 46, 23000, 1); arm('dvergr_helm', 'Dvergr Helm', 'head', 9, 1, 46, 18000, 1, ['swordsman', 'acolyte']);
 arm('rime_circlet', 'Rime Circlet', 'head', 3, 8, 46, 17000, 1, null, { bonus: { int: 2 } }); arm('dvergr_boots', 'Dvergr Boots', 'boots', 7, 1, 46, 16000, 1); arm('dvergr_shield', 'Dvergr Shield', 'shield', 10, 2, 46, 19000, 1, ['swordsman', 'acolyte']);
-arm('aesir_plate', 'Aesir Plate', 'body', 20, 6, 54, 38000, 1, ['swordsman', 'acolyte']); arm('aesir_robe', 'Aesir Robe', 'body', 10, 30, 54, 38000, 1, ['mage', 'acolyte'], { bonus: { int: 3 } });
-arm('aesir_leathers', 'Aesir Leathers', 'body', 15, 10, 54, 36000, 1, null, { bonus: { agi: 2 } }); arm('aesir_helm', 'Aesir Helm', 'head', 11, 3, 54, 30000, 1);
-arm('aesir_greaves', 'Aesir Greaves', 'boots', 9, 2, 54, 28000, 1); arm('aesir_ring', 'Ring of the Aesir', 'acc', 0, 2, 50, 30000, 0, null, { bonus: { str: 3, dex: 3 } }); arm('aesir_brooch', 'Brooch of the Aesir', 'acc', 0, 4, 50, 30000, 0, null, { bonus: { int: 3, agi: 3 } });
+arm('aesir_plate', 'Aesir Plate', 'body', 20, 6, 54, 45600, 1, ['swordsman', 'acolyte']); arm('aesir_robe', 'Aesir Robe', 'body', 10, 30, 54, 45600, 1, ['mage', 'acolyte'], { bonus: { int: 3 } });
+arm('aesir_leathers', 'Aesir Leathers', 'body', 15, 10, 54, 43200, 1, null, { bonus: { agi: 2 } }); arm('aesir_helm', 'Aesir Helm', 'head', 11, 3, 54, 36000, 1);
+arm('aesir_greaves', 'Aesir Greaves', 'boots', 9, 2, 54, 33600, 1); arm('aesir_ring', 'Ring of the Aesir', 'acc', 0, 2, 50, 30000, 0, null, { bonus: { str: 3, dex: 3 } }); arm('aesir_brooch', 'Brooch of the Aesir', 'acc', 0, 4, 50, 30000, 0, null, { bonus: { int: 3, agi: 3 } });
 
 // Gear only second classes can use (Brokkr keeps it off the racks for everyone else).
 const tier2Item = t => !!(t.jobs && t.jobs.length && t.jobs.every(j => CLASSES[j] && CLASSES[j].tier >= 2));

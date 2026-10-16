@@ -210,12 +210,30 @@ const layerPull = layer => (typeof window !== 'undefined' && window.AOM_LAYER_PU
 const xrayPull = () => (typeof window !== 'undefined' && window.AOM_LAYER_PULL === false) ? -XRAY_PULL : 0;   // (added to XRAY_PULL in the shader)
 const _snapV = new THREE.Vector2();
 function sprSnapFrame() {
-  if (typeof window !== 'undefined' && window.AOM_SPR_SNAP === false) { SNAPU.uSnapRes.value.set(0, 0); return; }
   renderer.getDrawingBufferSize(_snapV); const k = typeof POST !== 'undefined' && POST.on ? POST.scale || 1 : 1;
-  SNAPU.uSnapRes.value.set(Math.max(1, Math.round(_snapV.x * k)), Math.max(1, Math.round(_snapV.y * k)));
+  XRAYU.uXrRes.value.set(Math.max(1, Math.round(_snapV.x * k)), Math.max(1, Math.round(_snapV.y * k)));
+  if (typeof window !== 'undefined' && window.AOM_SPR_SNAP === false) { SNAPU.uSnapRes.value.set(0, 0); return; }
+  SNAPU.uSnapRes.value.copy(XRAYU.uXrRes.value);
+}
+/* Polish (P2): the x-ray and the canopy dither compose. Inside the dissolve circle round the hero (OCC, gfx-world.js
+   occluder) a canopy / wall keeps the screen-door pixels where b >= ok * 1.15 - 0.1 and discards the rest; the x-ray
+   used to pass against every kept pixel (blue specks swimming in the dither as the leaves sway and the hero walks).
+   The x-ray now drops exactly those pixels (same pattern, same gl_FragCoord): through the holes the hero itself shows,
+   on the kept pixels the canopy does; in the core (ok = 1, no kept pixels) and outside the circle it is unchanged.
+   uXrRes: the size of the target the scene is drawn into (sprSnapFrame). */
+const XRAYU = { uXrRes: { value: new THREE.Vector2(1, 1) } };
+const XRAY_DITHER = `
+{ vec2 xod = ((gl_FragCoord.xy / uXrRes) * 2.0 - 1.0 - uOccP) * vec2(uOccA, 1.0); float xok = 1.0 - smoothstep(uOccR * 0.55, uOccR, length(xod));
+  if (xok > 0.0) { vec2 xf = mod(floor(gl_FragCoord.xy), 4.0); float xb = mod(xf.x * 2.0 + xf.y * 3.0 + floor(xf.y * 0.5) * 1.0, 4.0) * 0.25 + mod(xf.x + xf.y * 2.0, 2.0) * 0.125; if (xb >= xok * 1.15 - 0.1) discard; } }`;
+function xrayDither(sh) {
+  if (typeof OCC === 'undefined') return;
+  sh.uniforms.uOccP = OCC.uOccP; sh.uniforms.uOccR = OCC.uOccR; sh.uniforms.uOccA = OCC.uOccA; sh.uniforms.uXrRes = XRAYU.uXrRes;
+  sh.fragmentShader = 'uniform vec2 uOccP, uXrRes; uniform float uOccR, uOccA;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + XRAY_DITHER);
 }
 // The layered x-ray silhouette: palette lookup (as PAL_OBC) + the same snap as its colour layer.
-function XRAY_OBC(sh) { sh.uniforms.uPull = this.userData.pullU; palInject(sh, this, true); sprSnapVert(sh, SNAP_MESH, 'uPull + XRAY_PULL'); }
+function XRAY_OBC(sh) { sh.uniforms.uPull = this.userData.pullU; palInject(sh, this, true); sprSnapVert(sh, SNAP_MESH, 'uPull + XRAY_PULL'); xrayDither(sh); }
+// The procedural fallback sprite's x-ray (no palette, no pull).
+function XRAY_PLAIN_OBC(sh) { xrayDither(sh); }
 // Shared function object: the program cache key is its source, so all sprites share one program.
 function SPR_OBC(sh) {
   Object.assign(sh.uniforms, this.userData.u); palInject(sh, this); sprSnapVert(sh, SNAP_MESH, 'uPull');
@@ -242,7 +260,7 @@ function HAIRCLIP_OBC(sh) {
   sh.fragmentShader = 'uniform vec3 uClip;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif ( dot(vec3(vUv, 1.0), uClip) < 0.0 ) discard;');
 }
 // The hair x-ray: the clip + the colour layer's pixel snap (glitch fix, see SNAPU).
-function HAIRXRAY_OBC(sh) { sh.uniforms.uPull = this.userData.pullU; HAIRCLIP_OBC.call(this, sh); sprSnapVert(sh, SNAP_MESH, 'uPull + XRAY_PULL'); }
+function HAIRXRAY_OBC(sh) { sh.uniforms.uPull = this.userData.pullU; HAIRCLIP_OBC.call(this, sh); sprSnapVert(sh, SNAP_MESH, 'uPull + XRAY_PULL'); xrayDither(sh); }
 function hairClipPatch(mat, clipU) { mat.userData.clipU = clipU; mat.userData.obc = true; mat.onBeforeCompile = HAIRCLIP_OBC; mat.needsUpdate = true; return mat; }
 
 /* ---------- Hair palette ramp ----------
@@ -637,6 +655,7 @@ function HB_OBC_C(sh) {   // colour
 function HB_OBC_X(sh) {   // x-ray silhouette (flag 32)
   Object.assign(sh.uniforms, this.userData.U); hbVert(sh, false); sprSnapVert(sh, SNAP_HB, 'iRim.w + XRAY_PULL');
   hbFrag(sh, 'hbSetup(vUv); vec4 texelColor = hbTex(vUv); float sprA = texelColor.a; texelColor = mapTexelToLinear(texelColor); diffuseColor *= texelColor;');
+  xrayDither(sh);
   sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'if ( sprA < 0.5 || (hbC & 32) == 0 ) discard;\n' + HB_CLIP);
 }
 function HB_OBC_D(sh) {   // sun-shadow depth (flag 64 in the vertex shader)
@@ -768,7 +787,7 @@ function sprMotion(v, e, st, hu, gh) {
   if (e.moving && !st.ghost && !(e.z > 0)) {
     const step = Math.floor((e.walk || 0) / 2.3);
     const hero = isHeroE(e);
-    if (v.step !== undefined && step !== v.step) { PFX.dust(e.x, gh, e.y, hero ? (v.mounted ? 5 : 3) : 2, v.mounted ? 1.6 : (e.d && e.d.size) || 1); if (hero && VFX.step) VFX.step(e, gh, !!v.mounted); }   // mounted: the warg's gallop kicks up more; powder on snow (VFX)
+    if (v.step !== undefined && step !== v.step) { PFX.dust(e.x, gh, e.y, hero ? (v.mounted ? 5 : 3) : 2, v.mounted ? 1.6 : (e.d && e.d.size) || 1); if (hero && VFX.step) VFX.step(e, gh, !!v.mounted); if (hero && GFXH.step.length) gfxStepEmit(e, v.mounted); }   // (polish: GFX.onFootstep)   // mounted: the warg's gallop kicks up more; powder on snow (VFX)
     v.step = step;
   }
   if (e.jumpLandAt !== undefined && v.jumpLand !== e.jumpLandAt) {   // a jump touched down (action.js): dust ring + flipbook puff
@@ -792,7 +811,7 @@ function makeSpriteVis(e, F) {
   const tex = F.idle[0].f, mat = fxSpriteMat(tex); const mesh = new THREE.Mesh(UNITPLANE, mat); scene.add(mesh);
   const caster = makeCaster(UNITPLANE, tex);
   const v = { F, mat, mesh, caster, meshes: [mesh, caster], flip: e.fx < 0 ? -1 : 1 };
-  if (e === P) { const xm = spriteMat(tex, { color: 0x4a70d0, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth }); v.xray = new THREE.Mesh(UNITPLANE, xm); v.xray.renderOrder = 5; scene.add(v.xray); v.meshes.push(v.xray); }
+  if (e === P) { const xm = spriteMat(tex, { color: 0x4a70d0, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth }); xm.onBeforeCompile = XRAY_PLAIN_OBC; v.xray = new THREE.Mesh(UNITPLANE, xm); v.xray.renderOrder = 5; scene.add(v.xray); v.meshes.push(v.xray); }
   const glow = e.d && e.d.glow; if (glow) { v.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: new THREE.Color(glow), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 })); scene.add(v.glow); v.meshes.push(v.glow); }
   return v;
 }
@@ -2272,7 +2291,10 @@ const VFX = (() => {
      the caller keeps its procedural look). */
   const FBO = { sc: 1, c: null, a: 1, rot: 0, flip: false, dur: 0, spd: 1, follow: null };
   const fbo = (sc, c, a, rot, flip, dur, follow) => { FBO.sc = sc === undefined ? 1 : sc; FBO.c = c || null; FBO.a = a === undefined ? 1 : a; FBO.rot = rot || 0; FBO.flip = !!flip; FBO.dur = dur || 0; FBO.spd = 1; FBO.follow = follow || null; return FBO; };
+  const FB_EL = { fire_burst: 'fire', ice_shatter: 'ice', lightning_strike: 'wind', lightning_impact: 'wind', holy_column: 'holy', shadow_smoke: 'shadow', poison_cloud: 'poison', water_splash: 'water', snow_puff: 'ice' };
+  let fbReplay = false;   // (fbPending re-spawning a queued request: already announced)
   function fbSpawn(id, x, y, h, o) {
+    if (GFXH.fx.length && !fbReplay) { const fo = o && o.follow; gfxFxEmit(id, fo ? fo.x + x : x, fo ? fo.y + y : y, fo || null, FB_EL[id] || null, 'flip'); }   // (polish: GFX.onFx)
     if (!fbTierOk(id)) return null; const r = fbRec(id);
     if (!r) {   // first use while the sheet loads: keep the request up to FB_WAIT s, then play it caught up (fbPending)
       const lr = FB.recs[id]; o = o || fbo();
@@ -2295,7 +2317,7 @@ const VFX = (() => {
     const Q = FB.pend; let n = 0;
     for (let i = 0; i < Q.length; i++) {
       const p = Q[i], r = FB.recs[p.id], age = time - p.t;
-      if (r && r.ok && age >= 0 && age < FB_WAIT) { const e = fbSpawn(p.id, p.x, p.y, p.h, fbo(p.sc, p.c, p.a, p.rot, p.flip, p.dur, p.fo)); if (e) e.t = age; continue; }
+      if (r && r.ok && age >= 0 && age < FB_WAIT) { fbReplay = true; const e = fbSpawn(p.id, p.x, p.y, p.h, fbo(p.sc, p.c, p.a, p.rot, p.flip, p.dur, p.fo)); fbReplay = false; if (e) e.t = age; continue; }
       if (!r || r.err || age < 0 || age >= FB_WAIT) continue;
       Q[n++] = p;
     }
@@ -2500,6 +2522,7 @@ const VFX = (() => {
     flush();
   };
   /* one-off API (optional; content does not need it) */
+  V.warm = () => { if (!V.ready) init(); return V.ready; };   // (polish: GFX.precompileAll paints the atlas and makes the batches at boot)
   V.zone = o => { V.extra.push({ t: 0, dur: o.dur || 2, zone: Object.assign({ t: 0, dur: o.dur || 2, r: 2, col: '#ffffff' }, o) }); };
   V.cone = o => { V.extra.push({ t: 0, dur: o.dur || 1, col: o.col, shape: { kind: 'cone', x: o.x, y: o.y, ang: o.ang, half: o.half || 0.45, len: o.len || 6 } }); };
   V.lines = o => { V.extra.push({ t: 0, dur: o.dur || 1, col: o.col, shape: { kind: 'lines', x: o.x, y: o.y, ang: o.ang, n: o.n || 1, spread: o.spread || 0.4, len: o.len || 9, w: o.w || 1.9 } }); };
@@ -3116,6 +3139,11 @@ const ANIME = (() => {
   A.sync = function () { if (on()) cutsSync(); else { CUT.mesh.visible = false; CUT.mesh.count = 0; } };
   // Per sheet vis, after it is placed (gfx-sheets.js syncSheetHero / syncSheetMob). J: body sheet json; y: feet height.
   A.sprite = function (v, e, J, act, f, st, flip, y, hero) {
+    // (polish: GFX.onFx) every sheet fx cue as its frame shows, anime effects on or off
+    if (GFXH.fx.length && !e.dead && (v.cAct !== act || v.cF !== f)) {
+      v.cAct = act; v.cF = f; const ca = J.actions && J.actions[act], cue = ca && ca.fx && ca.fx[f];
+      if (cue && (hero || (!!P && Math.abs(e.x - P.x) < 12 && Math.abs(e.y - P.y) < 12))) gfxFxEmit(cue, e.x, e.y, e, null, 'cue');
+    }
     if (!on() || e.dead) { v.aAct = null; return; }
     const a = J.actions && J.actions[act], q = qk(), nf = v.aAct !== act || v.aF !== f;
     if (nf) {
@@ -3127,7 +3155,8 @@ const ANIME = (() => {
         else if (cue === 'dust') PFX.dust(e.x, gh, e.y, hero ? 4 : 5, 0.9);
         else if (cue === 'impact') { punch(e.fx === undefined ? 1 : e.fx, e.fy || 0, 0.08 * q); speed(e.x + (e.fx || 0) * 0.8, gh + headH(e) * 0.5, e.y + (e.fy || 0) * 0.8, '#fff4ec', 0.08, 26, 0.55); }
       }
-      if (a && Array.isArray(a.smear) && a.smear.indexOf(f) >= 0) ghostSnap(v, e, y, flip, st, hero ? heroCol(e) : '#ff9a6a', 0.6, 0.22 * (0.6 + 0.4 * q), 0.22);
+      // (air attacks: a diving hero leaves the smear where it came from, above, so the echo does not sit on the landing pose as a tint)
+      if (a && Array.isArray(a.smear) && a.smear.indexOf(f) >= 0) ghostSnap(v, e, y + (e.vz < 0 && e.z > 0 ? Math.min(1.2, -e.vz / PXU * 0.1) : 0), flip, st, hero ? heroCol(e) : '#ff9a6a', 0.6, 0.22 * (0.6 + 0.4 * q), 0.22);
     }
     if (hero && e.jumpAt !== undefined && v.aJump !== e.jumpAt) { v.aJump = e.jumpAt; if (time - e.jumpAt < 0.1) ghostSnap(v, e, groundH(e.x, e.y), flip, st, SYS, 0.5, 0.22 * (0.6 + 0.4 * q), 0); }   // take-off echo left on the ground
     // dodge / dash / leap trails (game time, so they hold during a hit-stop)

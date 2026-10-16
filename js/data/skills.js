@@ -25,16 +25,16 @@ const SKILLS = {
   craftsmanship: { name: 'Craftsmanship', max: 10, passive: true, rune: 'ᚷ', el: 'fire', desc: lv => `The smith's craft. Lv ${lv}: +${lv * 4} % success over a recipe's level, Fine gear ${15 + lv * 3} % and Masterwork ${Math.round(3 + lv * 1.5)} % (before DEX and LUK). Unlocks recipes up to Lv ${lv}. Rises with practice at the forge.` },
   first_aid: { name: 'First Aid', max: 1, rune: 'ᛒ', el: 'holy', tgt: 'self', sp: () => 3, cd: 1, desc: () => 'Bind your wounds. Restores 5 HP plus 3% of Max HP.', use() { healP(5 + S.maxhp * 0.03); } },
   sword_mastery: { name: 'Sword Mastery', max: 10, passive: true, rune: 'ᛏ', el: 'neutral', desc: lv => `+${lv * 4} ATK while wielding a dagger or sword.` },
-  bash: { name: 'Bash', max: 10, rune: 'ᚦ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: lv => lv < 6 ? 8 : 15, cd: 0.35, desc: lv => `A crushing blow for ${100 + 30 * lv}% ATK with +${lv * 5} HIT.`,
-    use(lv, t) { P.atkAnim = 0; after(0.12, () => { if (!t.dead) { physHit(t, 1 + 0.3 * lv, { hit: lv * 5 }); burst(t.x, t.y, 24, '#ffd27a', 10, 2.5); } }); } },
-  magnum: { name: 'Magnum Break', max: 10, rune: 'ᚲ', el: 'fire', tgt: 'self', sp: () => 30, cd: 2, desc: lv => `Erupt in flame: ${100 + 20 * lv}% fire ATK to every enemy within 2.5 cells, knocking them back.`,
-    use(lv) { ring(P.x, P.y, 2.5, '#ff7a2a'); burst(P.x, P.y, 6, '#ff8a3a', 30, 4); for (const m of mobsNear(P.x, P.y, 2.5)) physHit(m, 1 + 0.2 * lv, { elem: 'fire', sure: true, knock: 2, from: { x: P.x, y: P.y } }); Sfx.fire(); } },
+  bash: { name: 'Bash', max: 10, rune: 'ᚦ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: lv => lv < 6 ? 8 : 15, cd: 0.35, desc: lv => `A crushing blow for ${100 + 15 * lv}% ATK with +${lv * 5} HIT.`,
+    use(lv, t) { P.atkAnim = 0; after(0.12, () => { if (!t.dead) { physHit(t, 1 + 0.15 * lv, { hit: lv * 5 }); burst(t.x, t.y, 24, '#ffd27a', 10, 2.5); } }); } },
+  magnum: { name: 'Magnum Break', max: 10, rune: 'ᚲ', el: 'fire', tgt: 'self', sp: () => 30, cd: 2, desc: lv => `Erupt in flame: ${100 + 10 * lv}% fire ATK to every enemy within 2.5 cells, knocking them back.`,
+    use(lv) { ring(P.x, P.y, 2.5, '#ff7a2a'); burst(P.x, P.y, 6, '#ff8a3a', 30, 4); for (const m of mobsNear(P.x, P.y, 2.5)) physHit(m, 1 + 0.1 * lv, { elem: 'fire', sure: true, knock: 2, from: { x: P.x, y: P.y } }); Sfx.fire(); } },
   endure: { name: 'Endure', max: 10, rune: 'ᛉ', el: 'earth', tgt: 'self', sp: () => 10, cd: 10, desc: lv => `Brace for ${7 + lv * 3}s: +${lv * 2} DEF and +${lv} MDEF.`,
     use(lv) { addBuff('endure', 'Endure', 'endure', 7 + lv * 3, { def: lv * 2, mdef: lv }); burst(P.x, P.y, 20, '#e8c07a', 14, 1.6); } },
   hp_recovery: { name: 'Increase HP Recovery', max: 10, passive: true, rune: 'ᚢ', el: 'earth', desc: lv => `+${lv * 5} HP and +${(lv * 0.2).toFixed(1)}% Max HP on each regeneration tick.` },
-  fire_bolt: { name: 'Fire Bolt', max: 10, rune: 'ᚲ', el: 'fire', tgt: 'enemy', range: 9, sp: lv => 10 + 2 * lv, cast: lv => 0.35 + 0.28 * lv, cd: 0.5, desc: lv => `Hurl ${lv} bolt${lv > 1 ? 's' : ''} of fire, each 100% fire MATK.`, use(lv, t) { bolts(t, lv, 'fire', 1); } },
-  cold_bolt: { name: 'Cold Bolt', max: 10, rune: 'ᛁ', el: 'water', tgt: 'enemy', range: 9, sp: lv => 10 + 2 * lv, cast: lv => 0.35 + 0.28 * lv, cd: 0.5, desc: lv => `Hurl ${lv} shard${lv > 1 ? 's' : ''} of ice, each 100% water MATK.`, use(lv, t) { bolts(t, lv, 'water', 1); } },
-  lightning_bolt: { name: 'Lightning Bolt', max: 10, rune: 'ᛊ', el: 'wind', tgt: 'enemy', range: 9, sp: lv => 10 + 2 * lv, cast: lv => 0.35 + 0.28 * lv, cd: 0.5, desc: lv => `Call ${lv} lightning strike${lv > 1 ? 's' : ''} on the target, each 100% wind MATK.`, use(lv, t) { bolts(t, lv, 'wind', 1); } },
+  fire_bolt: { name: 'Fire Bolt', max: 10, rune: 'ᚲ', el: 'fire', tgt: 'enemy', range: 9, sp: lv => 8 + Math.round(1.6 * lv), cast: lv => 0.3 + 0.24 * lv, cd: 0.5, desc: lv => `Hurl ${lv} bolt${lv > 1 ? 's' : ''} of fire, each 100% fire MATK.`, use(lv, t) { bolts(t, lv, 'fire', 1); } },
+  cold_bolt: { name: 'Cold Bolt', max: 10, rune: 'ᛁ', el: 'water', tgt: 'enemy', range: 9, sp: lv => 8 + Math.round(1.6 * lv), cast: lv => 0.3 + 0.24 * lv, cd: 0.5, desc: lv => `Hurl ${lv} shard${lv > 1 ? 's' : ''} of ice, each 100% water MATK.`, use(lv, t) { bolts(t, lv, 'water', 1); } },
+  lightning_bolt: { name: 'Lightning Bolt', max: 10, rune: 'ᛊ', el: 'wind', tgt: 'enemy', range: 9, sp: lv => 8 + Math.round(1.6 * lv), cast: lv => 0.3 + 0.24 * lv, cd: 0.5, desc: lv => `Call ${lv} lightning strike${lv > 1 ? 's' : ''} on the target, each 100% wind MATK.`, use(lv, t) { bolts(t, lv, 'wind', 1); } },
   soul_strike: { name: 'Soul Strike', max: 10, rune: 'ᛟ', el: 'ghost', tgt: 'enemy', range: 9, sp: lv => 14 + 2 * lv, cast: () => 0.5, cd: 0.7, desc: lv => `Loose ${Math.ceil(lv / 2)} spirit sphere${lv > 2 ? 's' : ''}, each 100% ghost MATK, +${lv * 5}% against the undead.`, use(lv, t) { bolts(t, Math.ceil(lv / 2), 'ghost', 1, { undeadBonus: lv * 0.05 }); } },
   frost_diver: { name: 'Frost Diver', max: 10, rune: 'ᚾ', el: 'water', tgt: 'enemy', range: 9, sp: lv => 25 - lv, cast: () => 0.8, cd: 1, desc: lv => `${100 + 10 * lv}% water MATK with a ${35 + 3 * lv}% chance to freeze the target for ${(3 + lv * 0.3).toFixed(1)}s. Bosses and undead resist.`,
     use(lv, t) { shot(P, t, 'ice', () => { magicHit(t, 1 + 0.1 * lv, 'water'); if (!t.dead && !t.d.boss && t.d.elem !== 'undead' && Math.random() * 100 < 35 + 3 * lv) { t.frozen = 3 + lv * 0.3; t.path = null; floatText(t, 'Frozen', 'info'); } }); } },
@@ -43,8 +43,8 @@ const SKILLS = {
   sp_recovery: { name: 'Increase SP Recovery', max: 10, passive: true, rune: 'ᛃ', el: 'water', desc: lv => `+${lv * 3} SP on each regeneration tick.` },
   owls_eye: { name: 'Owl’s Eye', max: 10, passive: true, rune: 'ᛞ', el: 'wind', desc: lv => `+${lv} DEX.` },
   vultures_eye: { name: 'Vulture’s Eye', max: 10, passive: true, rune: 'ᛇ', el: 'wind', desc: lv => `+${(lv * 0.5).toFixed(1)} cells of bow range and +${lv} HIT.` },
-  double_strafe: { name: 'Double Strafe', max: 10, rune: 'ᚱ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: () => 12, cd: 0.35, desc: lv => `Loose two arrows at once, each ${100 + 10 * lv}% ATK.`,
-    use(lv, t) { P.atkAnim = 0; shot(P, t, 'arrow', () => physHit(t, 1 + 0.1 * lv)); after(0.1, () => { if (!t.dead) shot(P, t, 'arrow', () => physHit(t, 1 + 0.1 * lv)); }); Sfx.bow(); } },
+  double_strafe: { name: 'Double Strafe', max: 10, rune: 'ᚱ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: () => 12, cd: 0.35, desc: lv => `Loose two arrows at once, each ${100 + 14 * lv}% ATK.`,
+    use(lv, t) { P.atkAnim = 0; shot(P, t, 'arrow', () => physHit(t, 1 + 0.14 * lv)); after(0.1, () => { if (!t.dead) shot(P, t, 'arrow', () => physHit(t, 1 + 0.14 * lv)); }); Sfx.bow(); } },
   arrow_shower: { name: 'Arrow Shower', max: 10, rune: 'ᛜ', el: 'neutral', tgt: 'ground', range: 'weapon', sp: () => 15, cd: 0.7, desc: lv => `Rain arrows on an area (2 cells) for ${80 + 5 * lv}% ATK, pushing enemies back.`,
     use(lv, t, pos) { P.atkAnim = 0; fxs.push({ k: 'rain', x: pos.x, y: pos.y, t: 0, dur: 0.4 }); Sfx.bow(); after(0.3, () => { for (const m of mobsNear(pos.x, pos.y, 2)) physHit(m, 0.8 + 0.05 * lv, { knock: 2, from: { x: pos.x, y: pos.y } }); }); } },
   concentration: { name: 'Improve Concentration', max: 10, rune: 'ᚨ', el: 'wind', tgt: 'self', sp: lv => 20 + 5 * lv, cd: 3, desc: lv => `For ${40 + 20 * lv}s: +${2 + lv} AGI and +${2 + lv} DEX.`,
@@ -57,7 +57,7 @@ const SKILLS = {
     use(lv, t) { onParty(t, 3, () => { addBuff('bless', 'Blessing', 'blessing', 40 + 20 * lv, { str: lv, dex: lv, int: lv }); pillar(P, '#f5e6a0'); }); Sfx.heal(); } },
   inc_agi: { name: 'Increase AGI', max: 10, rune: 'ᛖ', el: 'holy', tgt: 'self', sp: lv => 18 + 3 * lv, cd: 2, desc: lv => `For ${40 + 20 * lv}s: +${2 + lv} AGI and 25% movement speed.`,
     use(lv, t) { onParty(t, 3, () => { addBuff('agi', 'Increase AGI', 'inc_agi', 40 + 20 * lv, { agi: 2 + lv, move: 25 }); pillar(P, '#bfe8ff'); }); Sfx.heal(); } },
-  holy_light: { name: 'Holy Light', max: 5, rune: 'ᛊ', el: 'holy', tgt: 'enemy', range: 9, sp: () => 15, cast: () => 0.9, cd: 0.5, desc: lv => `A lance of light for ${125 + 25 * lv}% holy MATK.`, use(lv, t) { shot(P, t, 'holy', () => magicHit(t, 1.25 + 0.25 * lv, 'holy')); } },
+  holy_light: { name: 'Holy Light', max: 5, rune: 'ᛊ', el: 'holy', tgt: 'enemy', range: 9, sp: () => 9, cast: () => 0.6, cd: 0.5, desc: lv => `A lance of light for ${220 + 45 * lv}% holy MATK.`, use(lv, t) { shot(P, t, 'holy', () => magicHit(t, 2.2 + 0.45 * lv, 'holy')); } },
   divine_protection: { name: 'Divine Protection', max: 10, passive: true, rune: 'ᛉ', el: 'holy', desc: lv => `Take ${lv * 3} less damage from each undead or demon attack.` },
   demon_bane: { name: 'Demon Bane', max: 10, passive: true, rune: 'ᛏ', el: 'holy', desc: lv => `+${lv * 3} ATK against undead and demons.` },
 
@@ -72,8 +72,8 @@ const SKILLS = {
   // ---------- Ash Knight ----------
   spear_mastery: { name: 'Spear Mastery', max: 10, passive: true, rune: 'ᛏ', el: 'neutral', desc: lv => `+${lv * 4} ATK while wielding a spear.` },
   pierce: { name: 'Pierce', max: 10, rune: 'ᛊ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: () => 9, cd: 0.45, need: needW('spear'),
-    desc: lv => `Drive the spear through: ${100 + 7 * lv}% ATK with +${lv * 5} HIT, once against small foes, twice against man-sized ones, three times against giants. Riding a warg: +25%.`,
-    use(lv, t) { P.atkAnim = 0; const n = mobSize(t); after(0.12, () => { for (let i = 0; i < n; i++) after(i * 0.09, () => { if (!t.dead) { physHit(t, (1 + 0.07 * lv) * mountSpear(), { hit: lv * 5 }); burst(t.x, t.y, 24, '#e8e0ff', 6, 2); } }); }); Sfx.swing(); } },
+    desc: lv => `Drive the spear through: ${100 + 10 * lv}% ATK with +${lv * 5} HIT, once against small foes, twice against man-sized ones, three times against giants. Riding a warg: +25%.`,
+    use(lv, t) { P.atkAnim = 0; const n = mobSize(t); after(0.12, () => { for (let i = 0; i < n; i++) after(i * 0.09, () => { if (!t.dead) { physHit(t, (1 + 0.1 * lv) * mountSpear(), { hit: lv * 5 }); burst(t.x, t.y, 24, '#e8e0ff', 6, 2); } }); }); Sfx.swing(); } },
   spear_boomerang: { name: 'Spear Boomerang', max: 5, rune: 'ᚷ', el: 'neutral', tgt: 'enemy', range: lv => 3 + lv * 1.5, sp: () => 10, cd: 0.6, need: needW('spear'),
     desc: lv => `Hurl the spear up to ${3 + lv * 1.5} cells for ${100 + 50 * lv}% ATK. It comes back.`,
     use(lv, t) { P.atkAnim = 0; shot(P, t, 'spear', () => { physHit(t, (1 + 0.5 * lv) * mountSpear()); if (!t.dead) shot(t, P, 'spear', () => {}, { spd: 20 }); }, { spd: 18 }); Sfx.bow(); } },
@@ -91,8 +91,8 @@ const SKILLS = {
   // ---------- Oathkeeper ----------
   faith: { name: 'Faith', max: 10, passive: true, rune: 'ᛉ', el: 'holy', desc: lv => `+${lv * 2}% Max HP and +${lv} MDEF. Tyr keeps count of those who keep their word.` },
   holy_cross: { name: 'Holy Cross', max: 10, rune: 'ᛏ', el: 'holy', tgt: 'enemy', range: 'weapon', sp: lv => 10 + Math.ceil(lv / 2), cd: 0.4,
-    desc: lv => `Carve a burning cross into a foe: two holy strikes of ${100 + 20 * lv}% ATK each. Doubly painful for the undead.`,
-    use(lv, t) { P.atkAnim = 0; for (let i = 0; i < 2; i++) after(0.1 + i * 0.12, () => { if (!t.dead) { physHit(t, 1 + 0.2 * lv, { elem: 'holy' }); burst(t.x, t.y, 30, '#fff2b0', 10, 2.5); } }); after(0.2, () => { if (!t.dead) pillar(t, '#fff2b8'); }); Sfx.heal(); } },
+    desc: lv => `Carve a burning cross into a foe: two holy strikes of ${100 + 40 * lv}% ATK each. Doubly painful for the undead.`,
+    use(lv, t) { P.atkAnim = 0; for (let i = 0; i < 2; i++) after(0.1 + i * 0.12, () => { if (!t.dead) { physHit(t, 1 + 0.4 * lv, { elem: 'holy' }); burst(t.x, t.y, 30, '#fff2b0', 10, 2.5); } }); after(0.2, () => { if (!t.dead) pillar(t, '#fff2b8'); }); Sfx.heal(); } },
   grand_cross: { name: 'Grand Cross', max: 10, rune: 'ᛣ', el: 'holy', tgt: 'self', sp: lv => 30 + 4 * lv, cast: () => 0.6, cd: 1.5,
     desc: lv => `Pay 10% of your current HP to raise a cross of holy fire (3 cells): ${100 + 10 * lv}% holy ATK plus ${60 + 8 * lv}% holy MATK to every enemy in it.`,
     use(lv) { const cost = Math.floor(P.hp * 0.1); if (cost > 0) { P.hp -= cost; floatText(P, cost, 'hurt'); } pillar(P, '#fff2b0', true); ring(P.x, P.y, 3, '#fff0a0');
@@ -109,19 +109,19 @@ const SKILLS = {
     use(lv, t) { dashTo(t.x, t.y, 3 + lv + 1, 1, false, () => { if (t.dead) return; P.atkAnim = 0; physHit(t, 1 + 0.3 * lv, { sure: true, knock: 1.2, from: P }); if (!t.dead) t.stun = Math.max(t.stun || 0, t.d.boss ? 0.5 : 1 + 0.2 * lv); ring(t.x, t.y, 1.2, '#e8c07a'); burst(t.x, t.y, 24, '#e8c07a', 14, 3); SHAKE_(0.15); Sfx.slam(); }); } },
   // ---------- Runecaster ----------
   storm_gust: { name: 'Storm Gust', max: 10, rune: 'ᚺ', el: 'water', tgt: 'ground', range: 9, sp: lv => 48 + 4 * lv, cast: lv => 1.6 + 0.2 * lv, cd: 2,
-    desc: lv => `A blizzard over an area (3 cells) for 4.5s: 10 gusts of ${50 + 5 * lv}% water MATK. The third gust to hit a foe freezes it. Bosses and undead resist the freeze.`,
+    desc: lv => `A blizzard over an area (3 cells) for 4.5s: 10 gusts of ${40 + 4 * lv}% water MATK. The third gust to hit a foe freezes it. Bosses and undead resist the freeze.`,
     use(lv, t, pos) { zoneAdd({ kind: 'storm', x: pos.x, y: pos.y, r: 3, dur: 4.5, every: 0.45, col: '#bfe6ff', rune: 'ᚺ',
-      tick(z) { for (let i = 0; i < 3; i++) burst(z.x + rand(-2.5, 2.5), z.y + rand(-2.5, 2.5), rand(10, 60), '#e8f6ff', 4, 3); for (const m of mobsNear(z.x, z.y, z.r)) { magicHit(m, 0.5 + 0.05 * lv, 'water'); if (m.dead) continue; m.sg = (m.sg || 0) + 1; if (m.sg % 3 === 0) freezeMob(m, 4); else if (!m.d.boss) knock(m, { x: m.x + rand(-1, 1), y: m.y + rand(-1, 1) }, 0.3); } },
+      tick(z) { for (let i = 0; i < 3; i++) burst(z.x + rand(-2.5, 2.5), z.y + rand(-2.5, 2.5), rand(10, 60), '#e8f6ff', 4, 3); for (const m of mobsNear(z.x, z.y, z.r)) { magicHit(m, 0.4 + 0.04 * lv, 'water'); if (m.dead) continue; m.sg = (m.sg || 0) + 1; if (m.sg % 3 === 0) freezeMob(m, 4); else if (!m.d.boss) knock(m, { x: m.x + rand(-1, 1), y: m.y + rand(-1, 1) }, 0.3); } },
       end() { for (const m of mobs) m.sg = 0; } }); Sfx.cast(); } },
   meteor_storm: { name: 'Meteor Storm', max: 10, rune: 'ᛋ', el: 'fire', tgt: 'ground', range: 9, sp: lv => 40 + 4 * lv, cast: lv => 1.2 + 0.15 * lv, cd: 2,
-    desc: lv => `Call down ${2 + Math.ceil(lv / 2)} meteors around an area. Each hits everything within 1.6 cells for ${100 + 10 * lv}% fire MATK, with a ${3 * lv}% chance to stun.`,
+    desc: lv => `Call down ${2 + Math.ceil(lv / 2)} meteors around an area. Each hits everything within 1.6 cells for ${80 + 8 * lv}% fire MATK, with a ${3 * lv}% chance to stun.`,
     use(lv, t, pos) { const n = 2 + Math.ceil(lv / 2); for (let i = 0; i < n; i++) { const x = pos.x + (i ? rand(-2.2, 2.2) : 0), y = pos.y + (i ? rand(-2.2, 2.2) : 0); after(0.15 + i * 0.28, () => {
       fxs.push({ k: 'meteor', x, y, t: 0, dur: 0.45, col: '#ff7a2a' }); ring(x, y, 1.6, '#ff8a3a'); burst(x, y, 30, '#ff9a4a', 16, 3.5); Sfx.fire(); SHAKE_(0.08);
-      for (const m of mobsNear(x, y, 1.6)) { magicHit(m, 1 + 0.1 * lv, 'fire'); if (!m.dead && !m.d.boss && Math.random() * 100 < 3 * lv) { m.stun = Math.max(m.stun || 0, 1.5); floatText(m, 'Stun', 'info'); } } }); } } },
+      for (const m of mobsNear(x, y, 1.6)) { magicHit(m, 0.8 + 0.08 * lv, 'fire'); if (!m.dead && !m.d.boss && Math.random() * 100 < 3 * lv) { m.stun = Math.max(m.stun || 0, 1.5); floatText(m, 'Stun', 'info'); } } }); } } },
   lord_of_vermilion: { name: 'Lord of Vermilion', max: 10, rune: 'ᚦ', el: 'wind', tgt: 'ground', range: 9, sp: lv => 55 + 5 * lv, cast: lv => 2 + 0.25 * lv, cd: 3,
-    desc: lv => `Thor’s own storm over a wide area (3.5 cells): 4 waves of lightning, each ${80 + 12 * lv}% wind MATK to everything inside.`,
+    desc: lv => `Thor’s own storm over a wide area (3.5 cells): 4 waves of lightning, each ${65 + 10 * lv}% wind MATK to everything inside.`,
     use(lv, t, pos) { zoneAdd({ kind: 'vermilion', x: pos.x, y: pos.y, r: 3.5, dur: 2.1, every: 0.5, col: '#fff6a0', rune: 'ᚦ',
-      tick(z) { for (let i = 0; i < 4; i++) strike(z.x + rand(-3, 3), z.y + rand(-3, 3)); for (const m of mobsNear(z.x, z.y, z.r)) magicHit(m, 0.8 + 0.12 * lv, 'wind'); SHAKE_(0.06); } }); } },
+      tick(z) { for (let i = 0; i < 4; i++) strike(z.x + rand(-3, 3), z.y + rand(-3, 3)); for (const m of mobsNear(z.x, z.y, z.r)) magicHit(m, 0.65 + 0.1 * lv, 'wind'); SHAKE_(0.06); } }); } },
   jupitel_thunder: { name: 'Jupitel Thunder', max: 10, rune: 'ᛃ', el: 'wind', tgt: 'enemy', range: 9, sp: lv => 18 + 2 * lv, cast: lv => 0.5 + 0.15 * lv, cd: 0.8,
     desc: lv => `A ball of lightning that hits ${2 + lv} times for 100% wind MATK each and hurls the target ${(2 + lv * 0.3).toFixed(1)} cells away.`,
     use(lv, t) { const n = 2 + lv; shot(P, t, 'bolt', () => { for (let i = 0; i < n; i++) after(i * 0.07, () => { if (t.dead) return; magicHit(t, 1, 'wind'); burst(t.x, t.y, 30, '#fff6a0', 6, 2.5); if (i === n - 1 && !t.dead && !t.d.boss) knock(t, P, 2 + lv * 0.3); }); Sfx.zap(); }, { spd: 14 }); Sfx.cast(); } },
@@ -189,25 +189,25 @@ const SKILLS = {
     desc: lv => `A shield of prayer for 120s. It absorbs up to ${10 + 2 * lv}% of your Max HP in damage, or ${5 + Math.ceil(lv / 2)} blows, whichever comes first.`,
     use(lv, t) { onHero(t, () => { addBuff('kyrie', 'Kyrie Eleison', 'kyrie_eleison', 120, {}, { shield: Math.round(S.maxhp * (0.1 + 0.02 * lv)), hits: 5 + Math.ceil(lv / 2), aura: { r: 0.8, col: '#fff2b8', bubble: true } }); pillar(P, '#fff2b8'); }); Sfx.heal(); } },
   magnus_exorcismus: { name: 'Magnus Exorcismus', max: 10, rune: 'ᛣ', el: 'holy', tgt: 'ground', range: 9, sp: lv => 45 + 4 * lv, cast: lv => 2 + 0.2 * lv, cd: 4,
-    desc: lv => `A cross of judgement (3 cells) for ${3 + Math.ceil(lv / 2)} waves. Each wave deals 100% holy MATK to undead, demons and shadow things inside, and 35% to anything else.`,
+    desc: lv => `A cross of judgement (3 cells) for ${3 + Math.ceil(lv / 2)} waves. Each wave deals 100% holy MATK to undead, demons and shadow things inside, and 50% to anything else.`,
     use(lv, t, pos) { zoneAdd({ kind: 'magnus', x: pos.x, y: pos.y, r: 3, dur: (3 + Math.ceil(lv / 2)) * 0.8 - 0.05, every: 0.8, col: '#fff2b0', rune: 'ᛣ', first: 0.05,
       tick(z) { pillar({ x: z.x, y: z.y, kind: 'fx' }, '#fff2b0'); for (const [dx, dy] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) burst(z.x + dx, z.y + dy, 20, '#fff6c8', 5, 1.6);
-        for (const m of mobsNear(z.x, z.y, z.r)) magicHit(m, isUndeadish(m) || m.d.elem === 'shadow' ? 1 : 0.35, 'holy'); } }); Sfx.heal(); } },
+        for (const m of mobsNear(z.x, z.y, z.r)) magicHit(m, isUndeadish(m) || m.d.elem === 'shadow' ? 1 : 0.5, 'holy'); } }); Sfx.heal(); } },
   lex_aeterna: { name: 'Lex Aeterna', max: 1, rune: 'ᛚ', el: 'holy', tgt: 'enemy', range: 9, sp: () => 10, cd: 1,
     desc: () => 'Write a foe’s name in the eternal law: the next blow it takes, from any source, deals double damage.',
     use(lv, t) { t.lex = true; aggro(t); floatText(t, 'Lex Aeterna', 'info'); pillar(t, '#fff2b8'); Sfx.cast(); } },
   // ---------- Einherjar Monk ----------
   iron_fists: { name: 'Iron Fists', max: 10, passive: true, rune: 'ᚦ', el: 'neutral', desc: lv => `+${lv * 3} ATK with knuckles or bare hands.` },
-  summon_sphere: { name: 'Summon Spirit Sphere', max: 5, rune: 'ᛟ', el: 'ghost', tgt: 'self', sp: () => 5, cast: () => 0.4, cd: 0.3,
+  summon_sphere: { name: 'Summon Spirit Sphere', max: 5, rune: 'ᛟ', el: 'ghost', tgt: 'self', sp: () => 5, cast: () => 0.6, cd: 0.3,
     desc: lv => `Call one spirit sphere (hold up to ${lv}). Each sphere adds 3 ATK. Monk skills spend them.`,
     use(lv) { if ((P.spheres || 0) >= lv) { floatText(P, 'Full', 'miss'); return; } setSpheres((P.spheres || 0) + 1); burst(P.x, P.y, 30, '#9fd0ff', 10, 1.5); Sfx.cast(); } },
   triple_attack: { name: 'Triple Attack', max: 10, passive: true, rune: 'ᛞ', el: 'neutral', desc: lv => `Each normal attack has a ${30 - lv}% chance to flow into a three-blow combo for ${100 + 20 * lv}% ATK in total.` },
   investigate: { name: 'Investigate', max: 5, rune: 'ᛁ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: lv => 10 + lv, cd: 0.5, need: needSpheres(1),
-    desc: lv => `Spend a sphere to strike through armour: ${100 + 40 * lv}% ATK that ignores DEF, and hits harder the thicker the armour.`,
-    use(lv, t) { setSpheres(P.spheres - 1); P.atkAnim = 0; after(0.12, () => { if (t.dead) return; physHit(t, (1 + 0.4 * lv) * (1 + t.d.def / 100), { sure: true, ignoreDef: true }); burst(t.x, t.y, 30, '#9fd0ff', 16, 3); ring(t.x, t.y, 0.9, '#9fd0ff'); }); Sfx.crit(); } },
-  finger_offensive: { name: 'Finger Offensive', max: 5, rune: 'ᛊ', el: 'neutral', tgt: 'enemy', range: 9, sp: lv => 10 + 2 * lv, cast: lv => 0.5 + 0.2 * lv, cd: 0.8, need: needSpheres(1),
-    desc: lv => `Flick up to ${lv} spirit sphere${lv > 1 ? 's' : ''} at a foe, each ${100 + 50 * lv}% ATK.`,
-    use(lv, t) { const n = Math.min(lv, P.spheres || 0); setSpheres(P.spheres - n); for (let i = 0; i < n; i++) after(i * 0.12, () => { if (!t.dead) shot(P, t, 'sphere', () => physHit(t, 1 + 0.5 * lv), { spd: 16 }); }); Sfx.cast(); } },
+    desc: lv => `Spend a sphere to strike through armour: ${80 + 25 * lv}% ATK that ignores DEF, and hits harder the thicker the armour.`,
+    use(lv, t) { setSpheres(P.spheres - 1); P.atkAnim = 0; after(0.12, () => { if (t.dead) return; physHit(t, (0.8 + 0.25 * lv) * (1 + t.d.def / 100), { sure: true, ignoreDef: true }); burst(t.x, t.y, 30, '#9fd0ff', 16, 3); ring(t.x, t.y, 0.9, '#9fd0ff'); }); Sfx.crit(); } },
+  finger_offensive: { name: 'Finger Offensive', max: 5, rune: 'ᛊ', el: 'neutral', tgt: 'enemy', range: 9, sp: lv => 10 + 2 * lv, cast: lv => 0.7 + 0.25 * lv, cd: 0.8, need: needSpheres(1),
+    desc: lv => `Flick up to ${lv} spirit sphere${lv > 1 ? 's' : ''} at a foe, each ${100 + 35 * lv}% ATK.`,
+    use(lv, t) { const n = Math.min(lv, P.spheres || 0); setSpheres(P.spheres - n); for (let i = 0; i < n; i++) after(i * 0.12, () => { if (!t.dead) shot(P, t, 'sphere', () => physHit(t, 1 + 0.35 * lv), { spd: 16 }); }); Sfx.cast(); } },
   asura_strike: { name: 'Asura Strike', max: 5, rune: 'ᚨ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: () => 10, cast: () => 0.6, cd: 6, need: needSpheres(1),
     desc: lv => `Burn every sphere and all your SP on one blow: ${(3 + lv) * 100}% ATK, +1% per 2.5 SP spent, +12% per sphere. Ignores DEF and never misses. Your SP will not recover for 10s.`,
     use(lv, t) { const spent = P.sp, sph = P.spheres || 0; P.sp = 0; P.spT = -10; setSpheres(0); P.atkAnim = 0;
@@ -224,9 +224,9 @@ const SKILLS = {
      Call), bladestop, harmonize; soul_drain in killMob; huginnDive() for the ravens.
      ========================================================= */
   // ---------- Rune Jarl (knight) ----------
-  spiral_pierce: { name: 'Spiral Pierce', max: 5, rune: 'ᛉ', el: 'neutral', tgt: 'enemy', range: 4, sp: lv => 18 + 4 * lv, cast: () => 0.3, cd: 1.2, need: needW('spear'),
-    desc: lv => `Spin the spear into a foe up to 4 cells away: five thrusts of ${70 + 20 * lv}% ATK that never miss (${350 + 100 * lv}% in all), then it is pinned in place for 1s. Riding a warg: +25%.`,
-    use(lv, t) { P.atkAnim = 0; const mul = (0.7 + 0.2 * lv) * mountSpear(); shot(P, t, 'spear', () => {}, { spd: 30 }); Sfx.swing();
+  spiral_pierce: { name: 'Spiral Pierce', max: 5, rune: 'ᛉ', el: 'neutral', tgt: 'enemy', range: 4, sp: lv => 12 + 3 * lv, cast: () => 0.3, cd: 1.2, need: needW('spear'),
+    desc: lv => `Spin the spear into a foe up to 4 cells away: five thrusts of ${120 + 35 * lv}% ATK that never miss (${600 + 175 * lv}% in all), then it is pinned in place for 1s. Riding a warg: +25%.`,
+    use(lv, t) { P.atkAnim = 0; const mul = (1.2 + 0.35 * lv) * mountSpear(); shot(P, t, 'spear', () => {}, { spd: 30 }); Sfx.swing();
       for (let i = 0; i < 5; i++) after(0.1 + i * 0.09, () => { if (t.dead) return; physHit(t, mul, { sure: true }); burst(t.x, t.y, 26, '#e8e0ff', 6, 2.6); if (i === 4 && !t.dead) { snareMob(t, t.d.boss ? 0.3 : 1); ring(t.x, t.y, 1, '#d8d0ff'); SHAKE_(0.1); } }); } },
   einherjar_fury: { name: 'Einherjar’s Fury', max: 5, rune: 'ᛟ', el: 'fire', tgt: 'self', sp: () => 60, cd: 60,
     desc: lv => `The fury of the einherjar for ${15 + 5 * lv}s: +${30 + 10 * lv}% ATK, +${20 + 4 * lv}% attack speed and +${40 + 20 * lv}% Max HP. You cannot dodge (FLEE 0), your SP does not recover and every 2s you lose 2% of your HP.`,
@@ -234,9 +234,9 @@ const SKILLS = {
       addBuff('fury', 'Einherjar’s Fury', 'einherjar_fury', 15 + 5 * lv, { atk: add, aspd: 20 + 4 * lv, maxhpPct: 40 + 20 * lv, flee: -999 }, { noSpRegen: true, every: 2, onTick() { if (P.hp > S.maxhp * 0.05) P.hp = Math.max(1, P.hp - S.maxhp * 0.02); }, aura: { r: 1.2, col: '#ff4a2a' } });
       P.hp = Math.round(S.maxhp * hpk); pillar(P, '#ff5a3a', true); burst(P.x, P.y, 30, '#ff7a3a', 30, 3.5); ring(P.x, P.y, 2, '#ff4a2a'); SHAKE_(0.2); floatText(P, 'FURY!', 'shout'); Sfx.slam(); } },
   gungnir_charge: { name: 'Gungnir Charge', max: 5, rune: 'ᚷ', el: 'neutral', tgt: 'enemy', range: lv => 4 + lv, sp: lv => 20 + 3 * lv, cd: 2.5,
-    desc: lv => `Charge up to ${4 + lv} cells and strike: ${200 + 60 * lv}% ATK, up to +50% the farther you ran, knocking the foe back and stunning it for 1s (bosses briefly). Riding a warg: +25%.`,
+    desc: lv => `Charge up to ${4 + lv} cells and strike: ${260 + 80 * lv}% ATK, up to +50% the farther you ran, knocking the foe back and stunning it for 1s (bosses briefly). Riding a warg: +25%.`,
     use(lv, t) { const d0 = dist(P, t), far = 1 + Math.min(0.5, d0 / (4 + lv) * 0.5); dashTo(t.x, t.y, 4 + lv + 1, 1, false, () => { if (t.dead) return; P.atkAnim = 0;
-      physHit(t, (2 + 0.6 * lv) * far * mountSpear(true), { sure: true, knock: 2, from: P }); if (!t.dead) t.stun = Math.max(t.stun || 0, t.d.boss ? 0.4 : 1);
+      physHit(t, (2.6 + 0.8 * lv) * far * mountSpear(true), { sure: true, knock: 2, from: P }); if (!t.dead) t.stun = Math.max(t.stun || 0, t.d.boss ? 0.4 : 1);
       ring(t.x, t.y, 1.4, '#ffe070'); burst(t.x, t.y, 30, '#ffe8a0', 20, 3.5); SHAKE_(0.2); HITSTOP_(0.08); Sfx.slam(); }); Sfx.swing(); } },
   thurisaz_rune: { name: 'Thurisaz Rune', max: 5, rune: 'ᚦ', el: 'wind', tgt: 'ground', range: 5, sp: lv => 25 + 5 * lv, cast: () => 0.4, cd: 3,
     desc: lv => `Carve the thorn-rune into the ground (2.5 cells). A breath later it bursts with Thor’s lightning: ${150 + 50 * lv}% wind ATK that never misses to everything on it, with a ${10 * lv}% chance to stun.`,
@@ -248,7 +248,7 @@ const SKILLS = {
   gloria: { name: 'Gloria', max: 5, rune: 'ᛊ', el: 'holy', tgt: 'self', sp: lv => 20 + 5 * lv, cast: () => 0.6, cd: 4,
     desc: lv => `Sing Tyr’s glory for ${30 + 10 * lv}s: +${10 + 4 * lv} LUK and +${lv} CRIT.`,
     use(lv, t) { onParty(t, 5, () => { addBuff('gloria', 'Gloria', 'gloria', 30 + 10 * lv, { luk: 10 + 4 * lv, crit: lv }, { aura: { r: 1.4, col: '#fff0a0' } }); pillar(P, '#fff0a0'); }); ring(P.x, P.y, 1.6, '#fff0a0'); Sfx.heal(); } },
-  shield_chain: { name: 'Shield Chain', max: 5, rune: 'ᛜ', el: 'neutral', tgt: 'enemy', range: 5, sp: lv => 20 + 3 * lv, cd: 1.4, need: needShield,
+  shield_chain: { name: 'Shield Chain', max: 5, rune: 'ᛜ', el: 'neutral', tgt: 'enemy', range: 5, sp: lv => 14 + 2 * lv, cd: 1.4, need: needShield,
     desc: lv => `Hurl your shield five times in a chain: each ${60 + 20 * lv}% ATK, more the heavier your shield (+1% per shield DEF).`,
     use(lv, t) { P.atkAnim = 0; const sd = P.equip.shield ? itemBase(P.equip.shield).def : 0, mul = (0.6 + 0.2 * lv) * (1 + sd / 100);
       for (let i = 0; i < 5; i++) after(i * 0.12, () => { if (t.dead) return; shot(P, t, 'spear', () => { if (t.dead) return; physHit(t, mul, { sure: i > 0 }); burst(t.x, t.y, 26, '#e8c07a', 8, 2.6); }, { spd: 22 }); }); Sfx.equip(); } },
@@ -264,10 +264,10 @@ const SKILLS = {
     use(lv, t, pos) { zoneAdd({ kind: 'ward', ward: true, x: pos.x, y: pos.y, r: 3, dur: 12 + 3 * lv, every: 0.5, col: '#ffe08a', rune: 'ᛉ',
       tick(z) { for (const h of heroes()) if (!h.dead && dist(h, z) <= z.r) withHero(h, () => { const b = P.buffs.aegis; if (b) b.t = 0.9; else addBuff('aegis', 'Tyr’s Aegis', 'tyrs_aegis', 0.9, { dmgRed: 15 + 5 * lv }); }); } });   /* cycle 8: every hero in it */ pillar({ x: pos.x, y: pos.y, kind: 'fx' }, '#ffe08a', true); Sfx.heal(); } },
   // ---------- Galdr Master (runecaster) ----------
-  muspel_vulcan: { name: 'Muspel’s Vulcan', max: 5, rune: 'ᚲ', el: 'ghost', tgt: 'enemy', range: 9, sp: lv => 20 + 6 * lv, cast: lv => 0.6 + 0.1 * lv, cd: 1,
-    desc: lv => `Ghost-fire from Muspelheim, ${lv} strike${lv > 1 ? 's' : ''}: each ${100 + 20 * lv}% ghost MATK to the target and everything within 1.5 cells, with a 10% chance to curse (ATK −20% for 10s).`,
+  muspel_vulcan: { name: 'Muspel’s Vulcan', max: 5, rune: 'ᚲ', el: 'ghost', tgt: 'enemy', range: 9, sp: lv => 30 + 10 * lv, cast: lv => 1.1 + 0.25 * lv, cd: 1,
+    desc: lv => `Ghost-fire from Muspelheim, ${lv} strike${lv > 1 ? 's' : ''}: each ${40 + 6 * lv}% ghost MATK to the target and everything within 1.5 cells, with a 10% chance to curse (ATK −20% for 10s).`,
     use(lv, t) { for (let i = 0; i < lv; i++) after(i * 0.18, () => { if (t.dead) return; shot(P, t, 'soul', () => { const x = t.x, y = t.y; ring(x, y, 1.5, '#b89aff'); burst(x, y, 20, '#c8a8ff', 10, 2.5);
-      for (const m of mobsNear(x, y, 1.5)) { magicHit(m, 1 + 0.2 * lv, 'ghost'); if (!m.dead && Math.random() < 0.1) weakenMob(m, 10, 20); } }, { spd: 15 }); }); Sfx.cast(); } },
+      for (const m of mobsNear(x, y, 1.5)) { magicHit(m, 0.4 + 0.06 * lv, 'ghost'); if (!m.dead && Math.random() < 0.1) weakenMob(m, 10, 20); } }, { spd: 15 }); }); Sfx.cast(); } },
   unmake: { name: 'Unmake', max: 5, rune: 'ᚾ', el: 'ghost', tgt: 'ground', range: 9, sp: lv => 40 + 5 * lv, cast: () => 1.2, cd: 4,
     desc: lv => `Speak the anti-rune over an area (3.5 cells): every enemy spell and ground curse in it is erased, and every enemy inside takes ${150 + 50 * lv}% ghost MATK and loses its wards (DEF and MDEF halved) for 10s.`,
     use(lv, t, pos) { const r = 3.5; let n = 0;
@@ -306,11 +306,11 @@ const SKILLS = {
     desc: lv => `For ${60 + 30 * lv}s your normal attacks have a ${6 + 3 * lv}% chance to loose a bolt you know (Fire, Cold or Lightning Bolt, up to Lv ${2 * lv}) for free.`,
     use(lv) { addBuff('sight', 'Völva’s Sight', 'volva_sight', 60 + 30 * lv, {}, { sight: lv, aura: { r: 0.9, col: '#d8cf5a' } }); pillar(P, '#d8cf5a'); Sfx.cast(); } },
   // ---------- Fenris Stalker (wolfhunter) ----------
-  sharp_shooting: { name: 'Sharp Shooting', max: 5, rune: 'ᛏ', el: 'neutral', tgt: 'dir', range: 9, sp: lv => 18 + 2 * lv, cast: () => 0.4, cd: 1.5, need: needW('bow'),
-    desc: lv => `One arrow that does not stop: it flies 9 cells and strikes everything in its line for ${200 + 50 * lv}% ATK, with +${20 + 5 * lv}% critical chance.`,
+  sharp_shooting: { name: 'Sharp Shooting', max: 5, rune: 'ᛏ', el: 'neutral', tgt: 'dir', range: 9, sp: lv => 12 + 2 * lv, cast: () => 0.4, cd: 1.5, need: needW('bow'),
+    desc: lv => `One arrow that does not stop: it flies 9 cells and strikes everything in its line for ${300 + 70 * lv}% ATK, with +${20 + 5 * lv}% critical chance.`,
     use(lv, t, pos) { P.atkAnim = 0; const d = dirTo(pos), hit = lineMobs(P.x, P.y, d.x, d.y, 9, 0.9); Sfx.bow();
       for (let k = 1; k <= 9; k += 1.5) burst(P.x + d.x * k, P.y + d.y * k, 26, '#e8e8ff', 2, 0.8);
-      hit.forEach((m, i) => after(i * 0.04, () => { if (!m.dead) shot(P, m, 'arrow', () => physHit(m, 2 + 0.5 * lv, { crit: 20 + 5 * lv }), { spd: 34 }); }));
+      hit.forEach((m, i) => after(i * 0.04, () => { if (!m.dead) shot(P, m, 'arrow', () => physHit(m, 3 + 0.7 * lv, { crit: 20 + 5 * lv }), { spd: 34 }); }));
       if (!hit.length) floatText(P, 'No target', 'miss'); } },
   huginn_muninn: { name: 'Huginn & Muninn', max: 5, rune: 'ᚺ', el: 'neutral', tgt: 'enemy', range: 9, sp: lv => 30 + 4 * lv, cd: 3, need: () => P.skills.blitz_beat ? null : 'Needs Blitz Beat',
     desc: lv => `Thought and Memory dive together: ${P && S ? Math.round(blitzDmg(Math.max(1, P.skills.blitz_beat || 1)) * (2 + 0.6 * lv)) : '?'} damage in all that ignores DEF (scales with Blitz Beat, DEX and INT).`,
@@ -335,7 +335,7 @@ const SKILLS = {
     desc: lv => `A verse so sharp it cuts: for ${8 + lv}s, every enemy within 3 cells of you takes ${30 + 10 * lv}% ATK each second. It ignores DEF.`,
     use(lv) { zoneAdd({ kind: 'verse', follow: true, x: P.x, y: P.y, r: 3, dur: 8 + lv, every: 1, first: 0.3, col: '#ffd070', rune: 'ᛒ',
       tick(z) { ring(z.x, z.y, z.r, '#ffd070'); for (const m of mobsNear(z.x, z.y, z.r)) { trueHit(m, (S.atkStatus + S.watk) * (0.3 + 0.1 * lv), 'neutral'); burst(m.x, m.y, 30, '#ffe0a0', 4, 1.5); } } }); floatText(P, '♪', 'skill'); Sfx.heal(); } },
-  skald_volley: { name: 'Rune-Strung Volley', max: 5, rune: 'ᚨ', el: 'neutral', tgt: 'enemy', range: lv => Math.max(S ? S.range : 5, 5), sp: lv => 16 + 3 * lv, cast: () => 0.4, cd: 1.5, need: needW('lute', 'whip', 'bow'),
+  skald_volley: { name: 'Rune-Strung Volley', max: 5, rune: 'ᚨ', el: 'neutral', tgt: 'enemy', range: lv => Math.max(S ? S.range : 5, 5), sp: lv => 12 + 2 * lv, cast: () => 0.4, cd: 1.5, need: needW('lute', 'whip', 'bow'),
     desc: lv => `Five rune-strung strikes at a foe: each ${60 + 20 * lv}% ATK to it and everything within 2 cells of it. Works with lutes, whips and bows.`,
     use(lv, t) { for (let i = 0; i < 5; i++) after(i * 0.1, () => { if (t.dead) return; P.atkAnim = 0; shot(P, t, 'arrow', () => { for (const m of mobsNear(t.x, t.y, 2)) physHit(m, 0.6 + 0.2 * lv, {}); burst(t.x, t.y, 26, '#ffd070', 6, 2); }, { spd: 26 }); if (i % 2 === 0) Sfx.bow(); }); } },
   // ---------- Valkyrie (priest) ----------
@@ -350,8 +350,8 @@ const SKILLS = {
     desc: lv => `Call the einherjar to your side for 120s: +${5 + 3 * lv} ATK and MATK, +${4 * lv}% Max HP, and the first time you fall you are carried back to your feet with ${30 + 10 * lv}% HP.`,
     use(lv) { addBuff('einherjar', 'Einherjar’s Call', 'einherjar_call', 120, { atk: 5 + 3 * lv, matk: 5 + 3 * lv, maxhpPct: 4 * lv }, { revive: 0.3 + 0.1 * lv, aura: { r: 1.3, col: '#ffe8a0' } }); pillar(P, '#ffe8a0', true); burst(P.x, P.y, 40, '#fff6d8', 24, 2.5); Sfx.level(); } },
   chooser_spear: { name: 'Spear of the Chooser', max: 5, rune: 'ᛏ', el: 'holy', tgt: 'enemy', range: 7, sp: lv => 25 + 3 * lv, cast: () => 0.5, cd: 1.2,
-    desc: lv => `Throw a spear of light: ${200 + 40 * lv}% holy ATK and ${100 + 20 * lv}% holy MATK. A foe under 30% HP has been chosen: double damage.`,
-    use(lv, t) { P.atkAnim = 0; shot(P, t, 'spear', () => { if (t.dead) return; const k = t.hp < t.maxhp * 0.3 ? 2 : 1; if (k > 1) floatText(t, 'Chosen', 'info'); physHit(t, (2 + 0.4 * lv) * k, { elem: 'holy', sure: true }); magicHit(t, (1 + 0.2 * lv) * k, 'holy'); pillar(t, '#fff2b8'); }, { spd: 20 }); Sfx.bow(); } },
+    desc: lv => `Throw a spear of light: ${120 + 22 * lv}% holy ATK and ${60 + 10 * lv}% holy MATK. A foe under 30% HP has been chosen: double damage.`,
+    use(lv, t) { P.atkAnim = 0; shot(P, t, 'spear', () => { if (t.dead) return; const k = t.hp < t.maxhp * 0.3 ? 2 : 1; if (k > 1) floatText(t, 'Chosen', 'info'); physHit(t, (1.2 + 0.22 * lv) * k, { elem: 'holy', sure: true }); magicHit(t, (0.6 + 0.1 * lv) * k, 'holy'); pillar(t, '#fff2b8'); }, { spd: 20 }); Sfx.bow(); } },
   wings_of_valhalla: { name: 'Wings of Valhalla', max: 5, rune: 'ᚹ', el: 'holy', tgt: 'dir', range: 6, sp: () => 25, cd: 4,
     desc: lv => `Spread your wings and glide up to 6 cells, untouchable; you land healed for ${P && S ? Math.round(healAmt(lv * 2)) : '?'} HP, and enemies within 1.5 cells of the landing are knocked away.`,
     use(lv, t, pos) { burst(P.x, P.y, 30, '#ffffff', 20, 2.5); dashTo(pos.x, pos.y, 6, 0, false, () => { healP(healAmt(lv * 2)); ring(P.x, P.y, 1.5, '#fff6d8'); burst(P.x, P.y, 30, '#fff6d8', 20, 2.5); for (const m of mobsNear(P.x, P.y, 1.5)) knock(m, P, 1.5); }); Sfx.warp(); } },
@@ -360,8 +360,8 @@ const SKILLS = {
     desc: lv => `Open your hands for ${(1 + 0.3 * lv).toFixed(1)}s: the next melee blow is caught barehanded. It does no harm, the attacker is locked for ${(2 + 0.5 * lv).toFixed(1)}s (bosses briefly), and you gain a spirit sphere.`,
     use(lv) { addBuff('bladestop', 'Blade Stop', 'blade_stop', 1 + 0.3 * lv, {}, { bladestop: lv, aura: { r: 0.8, col: '#9fd0ff' } }); ring(P.x, P.y, 1, '#9fd0ff'); Sfx.equip(); } },
   chain_crush: { name: 'Chain Crush Combo', max: 5, rune: 'ᛞ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: lv => 15 + 2 * lv, cd: 0.8, need: needSpheres(2),
-    desc: lv => `Spend 2 spheres on six blows in a chain: each ${60 + 25 * lv}% ATK; the last knocks the foe back.`,
-    use(lv, t) { setSpheres(P.spheres - 2); for (let i = 0; i < 6; i++) after(0.08 + i * 0.08, () => { if (t.dead) return; P.atkAnim = 0; physHit(t, 0.6 + 0.25 * lv, i === 5 ? { knock: 1.5, from: P } : {}); burst(t.x, t.y, 26, '#ffe0b0', 6, 2.2); if (i === 5) { ring(t.x, t.y, 1, '#9fd0ff'); SHAKE_(0.1); } }); Sfx.crit(); } },
+    desc: lv => `Spend 2 spheres on six blows in a chain: each ${60 + 20 * lv}% ATK; the last knocks the foe back.`,
+    use(lv, t) { setSpheres(P.spheres - 2); for (let i = 0; i < 6; i++) after(0.08 + i * 0.08, () => { if (t.dead) return; P.atkAnim = 0; physHit(t, 0.6 + 0.2 * lv, i === 5 ? { knock: 1.5, from: P } : {}); burst(t.x, t.y, 26, '#ffe0b0', 6, 2.2); if (i === 5) { ring(t.x, t.y, 1, '#9fd0ff'); SHAKE_(0.1); } }); Sfx.crit(); } },
   asura_plus: { name: 'Asura Strike: Ragnarök', max: 5, rune: 'ᚨ', el: 'neutral', tgt: 'enemy', range: 'weapon', sp: () => 10, cast: () => 0.4, cd: 6, need: needSpheres(1),
     desc: lv => `The Berserkr’s Asura: burn every sphere and all your SP on one blow of ${(4 + lv) * 100}% ATK, +1% per 2 SP spent, +15% per sphere. It ignores DEF and never misses, and the shockwave hits everything within 2.5 cells for half. Your SP will not recover for 10s.`,
     use(lv, t) { const spent = P.sp, sph = P.spheres || 0; P.sp = 0; P.spT = -10; setSpheres(0); P.atkAnim = 0;
@@ -372,8 +372,8 @@ const SKILLS = {
     desc: lv => `Put on the bear: five spirit spheres at once, and for ${45 + 15 * lv}s +${5 + 3 * lv} CRIT, +${2 * lv}% attack speed and +${3 * lv} ATK. Your SP does not recover while it lasts.`,
     use(lv) { setSpheres(5); addBuff('bearrage', 'Bear-Skin Rage', 'bear_rage', 45 + 15 * lv, { crit: 5 + 3 * lv, aspd: 2 * lv, atk: 3 * lv }, { noSpRegen: true, aura: { r: 1.1, col: '#e0582a' } }); pillar(P, '#e0582a', true); floatText(P, 'RAAAH!', 'shout'); SHAKE_(0.15); Sfx.boss(); } },
   thors_palm: { name: 'Thor’s Palm', max: 5, rune: 'ᚦ', el: 'wind', tgt: 'enemy', range: 2.2, sp: lv => 12 + 2 * lv, cd: 1, need: needSpheres(1),
-    desc: lv => `Spend a sphere on an open-palm blow like Thor’s hammer: ${150 + 40 * lv}% ATK that ignores DEF (harder the thicker the armour), hurling the foe 4 cells and stunning it for 1s.`,
-    use(lv, t) { setSpheres(P.spheres - 1); P.atkAnim = 0; after(0.1, () => { if (t.dead) return; physHit(t, (1.5 + 0.4 * lv) * (1 + t.d.def / 100), { sure: true, ignoreDef: true, knock: 4, from: P }); if (!t.dead) t.stun = Math.max(t.stun || 0, t.d.boss ? 0.3 : 1); strike(t.x, t.y); ring(t.x, t.y, 1.2, '#fff6a0'); SHAKE_(0.2); HITSTOP_(0.1); }); Sfx.crit(); } },
+    desc: lv => `Spend a sphere on an open-palm blow like Thor’s hammer: ${150 + 35 * lv}% ATK that ignores DEF (harder the thicker the armour), hurling the foe 4 cells and stunning it for 1s.`,
+    use(lv, t) { setSpheres(P.spheres - 1); P.atkAnim = 0; after(0.1, () => { if (t.dead) return; physHit(t, (1.5 + 0.35 * lv) * (1 + t.d.def / 100), { sure: true, ignoreDef: true, knock: 4, from: P }); if (!t.dead) t.stun = Math.max(t.stun || 0, t.d.boss ? 0.3 : 1); strike(t.x, t.y); ring(t.x, t.y, 1.2, '#fff6a0'); SHAKE_(0.2); HITSTOP_(0.1); }); Sfx.crit(); } },
 };
 // ---------- Skill helpers (run at play time) ----------
 /* Cycle 8 (squad mode): support skills on allies. A skill's target may be a party member (the companion AI passes one,

@@ -320,15 +320,17 @@
   }
   function pull(slot, C) {
     writeLocal(slot, C.data); setLocalAt(slot, C.updatedAt || Date.now()); setBase(slot, C.checksum, C); S.stats.pulls++;
-    if (slot === 'main' && !gameStarted()) retitle();
+    if (!gameStarted() || slot !== playSlot()) retitle();
   }
   function flushGame() { try { if (gameStarted() && ORIG.saveGame && !S.reloading) ORIG.saveGame(); } catch (e) { /* */ } }
 
   // The one decision: local copy L (string|null) vs cloud copy C (doc|null), given this device's last agreed base.
+  // The slot being played: slot 1 is 'main' (localStorage aom-save), slots 2 and 3 are '2' and '3' (aom-save-2/-3).
+  const playSlot = () => (typeof SAVESLOT !== 'undefined' && SAVESLOT && SAVESLOT.cur > 1) ? String(SAVESLOT.cur) : 'main';
   async function reconcile(slot, C) {
     const L = readLocal(slot), Lc = L ? csum(L) : null, Cc = C ? C.checksum : null, B = baseOf(slot);
     if (Lc === Cc) { if (Lc) setBase(slot, Lc, C); delete S.dirty[slot]; return 'same'; }
-    const Ls = summary(L), Cs = C ? (summary(C.data) || C.summary) : null, inGame = slot === 'main' && gameStarted();
+    const Ls = summary(L), Cs = C ? (summary(C.data) || C.summary) : null, inGame = gameStarted() && slot === playSlot();   // round 17: save slots 2/3 are 'aom-save-2'/'-3'
     const same = !!(Ls && Cs && Ls.name === Cs.name);   // the same character (the class changes as it advances)
     if (!C) { await push(slot, L); delete S.dirty[slot]; return 'push'; }
     if (!L) { if (!B && !inGame) { pull(slot, C); return 'pull'; } return conflict(slot, L, C); }
