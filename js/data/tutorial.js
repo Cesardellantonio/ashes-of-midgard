@@ -5,7 +5,7 @@
    core.js update) and from the 'aom-tut' window events core.js / action.js send (tutEvent).
 
    The flow is a quest chain, tut_1 .. tut_8 (kind 'tutorial', auto, completes by itself), one quest per step:
-     1 Waking at the Waystone   move, turn and zoom the camera, jump the fallen log, speak with Sigrun
+     1 Waking at the Waystone   move, turn and zoom the camera, cross the fallen log, speak with Sigrun
      2 The Training Yard        lock on, a three-hit combo, a heavy blow, dodge / block / parry a dummy's swing, a skill
                                 on U, a potion on 1 (the yard: Emberhold's east orchard, js/data/maps.js; the dummies:
                                 MOBS.training_dummy below, their behaviour: dummyTick in js/core.js)
@@ -73,7 +73,7 @@ window.TUTORIAL = (() => {
   const ob = (k, text, extra) => Object.assign({ type: 'cond', text, check: () => got(k) }, extra || {});
   const tq = (n, o) => quest('tut_' + n, Object.assign({ kind: 'tutorial', auto: true, giver: null, turnIn: null, area: 'Emberhold', tut: n, req: { test: () => at(n) } }, o));
   tq(1, { name: 'Waking at the Waystone', summary: 'You woke in the Ash beside Emberhold’s Waystone. Find your feet, then find Sigrun.', seq: true,
-    obj: [ob('look', 'Walk, turn the camera and zoom'), ob('log', 'Jump the fallen log by the Waystone'),
+    obj: [ob('look', 'Walk, turn the camera and zoom'), ob('log', 'Cross the fallen log by the Waystone'),
       { type: 'talk', npc: 'sigrun', text: 'Speak with Sigrun at the Waystone', check: () => !!P.flags.talked.sigrun }],
     reward: { exp: 60, jexp: 300 } });
   tq(2, { name: 'The Training Yard', summary: 'Straw men in the east orchard. They swing slow and they swing true. Learn to fight on them first.', seq: true,
@@ -118,8 +118,8 @@ window.TUTORIAL = (() => {
       case 1:
         if (!g.look) return { id: 'look', goal: G('Walk to Sigrun at the Waystone', 'emberhold', 20.5, 17.3), prompt: Pr('tut_move', 'Walk, turn the camera and zoom', ['up', 'left', 'down', 'right', 'camLeft', 'camRight', 'zoom'], 'moved'),
           hint: `Hold ${key('up')} ${key('left')} ${key('down')} ${key('right')} to walk. Tap ${key('camLeft')} or ${key('camRight')} to swing the camera round, ${key('zoom')} to zoom.` };
-        if (!g.log) return { id: 'log', goal: G('Jump the fallen log by the Waystone', 'emberhold', T.LOG.x, T.LOG.y), prompt: Pr('tut_jump', 'Jump the log', ['jump'], 'jumped'),
-          hint: `Run at the log and press ${key('jump')} as you reach it.` };
+        if (!g.log) return { id: 'log', goal: G('Cross the fallen log by the Waystone', 'emberhold', T.LOG.x, T.LOG.y), prompt: Pr('tut_jump', 'Walk over the log, or jump it', ['jump'], 'jumped'),
+          hint: `The log is rotten through. Walk over it, or run at it and press ${key('jump')}.` };
         return { id: 'sigrun', goal: G('Speak with Sigrun at the Waystone', 'emberhold', 20.5, 17.3), prompt: Pr('tut_talk', 'Talk to Sigrun', ['interact']), hint: `Walk up to Sigrun and press ${key('interact')}.` };
       case 2: {
         const Y = T.YARD;
@@ -238,6 +238,9 @@ window.TUTORIAL = (() => {
     else if (s.step > 3 && R.skipShown) { R.skipShown = false; call('tutSkipOffer', null); }
     if (R.step !== s.step) { R.step = s.step; enterStep(s); }
     // beats completed by where you are
+    // The log by the Waystone is cosmetic (maps.js: walk over it, or jump it). A jump still counts; so does
+    // walking across it, which is what a click to move does. Standing still at the spawn does not.
+    if (s.step === 1 && !s.got.log && P.moving && near(T.LOG)) mark('log');
     if (s.step === 2 && !s.got.yard && near(T.YARD)) mark('yard');
     if (s.step === 2) readySkillAndPotion(s);
     if (s.step === 3 && !s.got.fields && map.id === T.AMBUSH.map) mark('fields');
