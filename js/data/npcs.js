@@ -144,17 +144,33 @@ const LORE = {
   astrid: ['Astrid', 'Her mother was a weaver in Prontera-under-the-Tree. Astrid walked to Emberhold alone, carrying a stitched Poring she named Pip, and waited by the Waystone for someone to come back. Someone did. It was you.'],
 };
 function shardCount() { return Object.keys(P.flags.shards).length; }
+// Her first talk says she points east, then further east, then north. The camera never moved, so anyone who
+// walked to her and listened (click-to-move never turns or zooms on its own) never finished "turn the camera
+// and zoom". Swing the view east and zoom out, through the same camera calls a key press uses.
+function sigrunShowTheWay() {
+  if (typeof cam === 'undefined' || typeof camStep !== 'function' || typeof camWrap !== 'function') return;
+  const want = Math.atan2(-1, 0); // east: view direction is (-sin yaw, -cos yaw)
+  const d = camWrap(want - (cam.yawT || 0));
+  camStep(d >= 0 ? 1 : -1, Math.max(0.6, Math.abs(d)));
+  if (typeof camZoomBy === 'function') camZoomBy(1.35);
+}
 async function talkSigrun() {
   const f = P.flags; const N = 'Sigrun, the Ember Maiden';
   if (!f.talked.sigrun) {
-    await say(N, [
+    const pages = [
       'You are breathing. Good. The Tree spat you back out, same as the rest of us.',
       'I am Sigrun. I carried the fallen to Valhalla once. Now there is no Valhalla, so I tend the last Waystone in Midgard and count the ones who come back wrong.',
       'When the Ashen King burned the roots of Yggdrasil, the Rune of Binding that held the realms together shattered. Three shards fell. Three creatures swallowed them, and the Ash made them into something worse.',
       '<i>She points east, then further east, then north.</i> The Blight Mother, deep in the Ashen Fields. Hati the Moon-Eater, in the Withered Wood beyond. And Sir Gaunt, who swore an oath to Tyr and broke it, in Gloamheim Keep.',
       'Bring me all three shards and I can open the Cinder Gate behind me. The King waits past it, on a throne of burned roots.',
       'You are a Novice. The Ash will eat you. Hunt the small things in the fields first. When you have learned enough, speak to old Vidar by the broken houses. He knows the four paths.',
-    ]);
+    ];
+    for (let i = 0; i < pages.length; i++) {
+      if (i === 3) sigrunShowTheWay();
+      const r = await dialog(N, pages[i], [i < pages.length - 1 ? 'Next' : 'Close']);
+      if (r < 0) break;
+    }
+    $('dialog').hidden = true;
     f.talked.sigrun = true; f.lore.sigrun = true; UI.dirty = true; return;
   }
   if (shardCount() === 3 && !f.gate) {
